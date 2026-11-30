@@ -152,10 +152,10 @@ footer a { color: var(--ink-mid); }
   <div class="grid" id="grid"></div>
   <div class="msg" id="msg">Loading the collection...</div>
 
-  <!-- v2026.11.26 -->
+  <!-- v2026.12.01 -->
   <footer>
     <a href="/">Home</a> &middot; <a href="/rent">My Account</a> &middot; <a href="/terms">Terms</a><br>
-    v2026.11.26
+    v2026.12.01
   </footer>
 </div>
 
@@ -264,7 +264,7 @@ footer a { color: var(--ink-mid); }
   function buildSort() {
     var el = document.getElementById('sortChips');
     el.innerHTML = '';
-    [['az', 'A\u2013Z'], ['new', 'Newest']].forEach(function (o) {
+    [['az', 'A-Z'], ['new', 'Newest']].forEach(function (o) {
       var b = document.createElement('button');
       b.className = 'chip';
       b.type = 'button';
