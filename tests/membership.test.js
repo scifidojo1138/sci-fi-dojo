@@ -31,7 +31,7 @@ const rental = (id, item, slot, over) => Object.assign({
   rental_id: id, customer_id: 'CUS-0001', item_id: item, status: 'active', start_date: iso(2 * DAY),
   base_price: slot === 'free' ? 0 : 3, daily_rate: '', base_paid_date: iso(2 * DAY), extra_charged: 0,
   last_charge_date: '', return_date: '', closed_date: '', notes: '', reminders_sent: '',
-  tier_at_checkout: slot ? 'matinee' : '', slot_type: slot || '', discount_pct: 0, extended_fee_start: '',
+  tier_at_checkout: slot ? 'matinee' : '', slot_type: slot || '', discount_cents: 0, extended_fee_start: '',
 }, over);
 
 function ctxWith(o) {
@@ -84,17 +84,17 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
   block(() => {
     const ctx = ctxWith({ cust: MATINEE });
     const res = start(ctx);
-    t.eq('Matinee, nothing out: the free slot, $0', [res.slot_type, res.base_cents, res.discount_pct], ['free', 0, 0]);
+    t.eq('Matinee, nothing out: the free slot, $0', [res.slot_type, res.base_cents, res.discount_cents], ['free', 0, 0]);
     t.eq('  ...not a promo credit', res.free_credit, false);
     const row = lastRental(ctx);
-    t.eq('  ...snapshot stamped on the rental', [row.tier_at_checkout, row.slot_type, row.discount_pct, row.base_price],
+    t.eq('  ...snapshot stamped on the rental', [row.tier_at_checkout, row.slot_type, row.discount_cents, row.base_price],
       ['matinee', 'free', 0, 0]);
   });
   block(() => {
     const ctx = ctxWith({ cust: MATINEE, rentals: [rental('R1', 'SFD-0101', 'free')] });
     const res = start(ctx);
-    t.eq('Matinee, free slot in use: a paid slot at 10% off ($3 -> $2.70)',
-      [res.slot_type, res.base_cents, res.discount_pct], ['paid', 270, 10]);
+    t.eq('Matinee, free slot in use: a paid slot at $0.50 off ($3 -> $2.50)',
+      [res.slot_type, res.base_cents, res.discount_cents], ['paid', 250, 50]);
   });
   block(() => {
     const ctx = ctxWith({ cust: DOUBLE, rentals: [rental('R1', 'SFD-0101', 'free')] });
@@ -103,7 +103,7 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
   block(() => {
     const ctx = ctxWith({ cust: DOUBLE, rentals: [rental('R1', 'SFD-0101', 'free'), rental('R2', 'SFD-0102', 'free')] });
     const res = start(ctx);
-    t.eq('Double Feature, both free slots in use: paid at 20% off ($2.40)', [res.slot_type, res.base_cents], ['paid', 240]);
+    t.eq('Double Feature, both free slots in use: paid at $1 off ($2.00)', [res.slot_type, res.base_cents], ['paid', 200]);
   });
   block(() => {
     const ctx = ctxWith({ cust: MATINEE, rentals: [rental('R1', 'SFD-0101', 'free', { status: 'return_pending' })] });
@@ -120,7 +120,7 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
   });
   block(() => {
     const res = start(ctxWith({}));
-    t.eq('a free account rents exactly as before', [res.slot_type, res.base_cents, res.discount_pct], ['none', 300, 0]);
+    t.eq('a free account rents exactly as before', [res.slot_type, res.base_cents, res.discount_cents], ['none', 300, 0]);
   });
   block(() => {
     const res = start(ctxWith({ cust: Object.assign({}, DOUBLE, { tier_status: 'paused' }) }));
@@ -134,15 +134,28 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
   // --- discounts never stack ----------------------------------------------
   const promo = (cents) => ({ title: 'Sale', daily_cents: 0, base_discount_cents: cents });
   block(() => {
-    const ctx = ctxWith({ cust: DOUBLE, promo: promo(100),
+    const ctx = ctxWith({ cust: DOUBLE, promo: promo(150),
       rentals: [rental('R1', 'SFD-0101', 'free'), rental('R2', 'SFD-0102', 'free')] });
     const res = start(ctx);
-    t.eq('a bigger store promo beats the member discount ($2.00 vs $2.40)', [res.base_cents, res.discount_pct], [200, 0]);
+    t.eq('a bigger store promo beats the member discount ($1.50 vs $2.00)', [res.base_cents, res.discount_cents], [150, 0]);
   });
   block(() => {
     const ctx = ctxWith({ cust: MATINEE, promo: promo(10), rentals: [rental('R1', 'SFD-0101', 'free')] });
     const res = start(ctx);
-    t.eq('a bigger member discount beats a small promo ($2.70 vs $2.90)', [res.base_cents, res.discount_pct], [270, 10]);
+    t.eq('a bigger member discount beats a small promo ($2.50 vs $2.90)', [res.base_cents, res.discount_cents], [250, 50]);
+  });
+  block(() => {
+    // A tie goes to the promo, so discount_cents only ever names a discount
+    // that actually set the price.
+    const ctx = ctxWith({ cust: DOUBLE, promo: promo(100),
+      rentals: [rental('R1', 'SFD-0101', 'free'), rental('R2', 'SFD-0102', 'free')] });
+    t.eq('a tie with a store promo records no member discount', start(ctx).discount_cents, 0);
+  });
+  block(() => {
+    const ctx = ctxWith({ cust: MATINEE });
+    t.eq('the member price never drops below $1', [ctx.memberPriceCents_(125, 100), ctx.memberPriceCents_(150, 50), ctx.memberPriceCents_(100, 100), ctx.memberPriceCents_(75, 50)],
+      [100, 100, 100, 75]);
+    t.eq('  ...and a $5 box set is $4 for Double Feature', ctx.memberPriceCents_(500, 100), 400);
   });
 
   // --- promo credits and free slots ------------------------------------------
@@ -159,7 +172,7 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
       rentals: [rental('R1', 'SFD-0101', 'free')] });
     const res = start(ctx);
     t.eq('with the free slot used, the credit covers the paid slot',
-      [res.slot_type, res.base_cents, res.discount_pct, res.free_credit], ['paid', 0, 0, true]);
+      [res.slot_type, res.base_cents, res.discount_cents, res.free_credit], ['paid', 0, 0, true]);
     ctx.doRentConfirm({ rental_id: res.rental_id });
     t.eq('  ...and is spent on confirm', cust(ctx).free_rental_credits, 0);
   });
@@ -257,8 +270,8 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
       rentals: [rental('R1', 'SFD-0101', 'free')] });
     const c = ctx.getCustomer('cus_tok').customer;
     t.eq('the account payload carries the membership', [c.membership.tier, c.membership.benefits, c.membership.slots,
-      c.membership.free_slots, c.membership.free_slots_used, c.membership.discount_pct, c.membership.founding],
-      ['matinee', true, 3, 1, 1, 10, true]);
+      c.membership.free_slots, c.membership.free_slots_used, c.membership.discount_cents, c.membership.founding],
+      ['matinee', true, 3, 1, 1, 50, true]);
     t.eq('  ...and the limit the app shows is the tier\'s', c.rental_limit, 3);
     t.eq('  ...and each rental says how its fee works', [c.rentals[0].slot_type, c.rentals[0].fee_mode], ['free', 'weekly']);
     t.eq('a free account says so plainly', ctxWith({}).getCustomer('cus_tok').customer.membership, { tier: 'none' });
@@ -435,7 +448,7 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     const mins = (new Date(h.expires_at).getTime() - t0) / 60000;
     t.ok('a hold lasts 45 minutes (Stripe needs 30+, plus webhook delay)', mins > 44.9 && mins < 45.1);
     t.eq('  ...and carries the price for Netlify to check', h.amount_cents, 800);
-    t.eq('  ...and no tax_pct while membership_tax is unset', 'tax_pct' in h, false);
+    t.eq('  ...and sales tax by default (added on top, like rentals)', h.tax_pct, 6.625);
     // Pretend the hold was taken 20 minutes ago.
     const row = ctx.__store['Membership Holds'][0];
     row.expires_at = new Date(Date.now() + 25 * 60000).toISOString();
@@ -450,10 +463,48 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     t.eq('double feature founding price', hold(holdCtx([]), 'double_feature').amount_cents, 1400);
     t.eq('matinee standard price', hold(holdCtx([], { today: '2027-01-02' })).amount_cents, 900);
     t.eq('double feature standard price', hold(holdCtx([], { today: '2027-01-02' }), 'double_feature').amount_cents, 1600);
-    const taxed = hold(holdCtx([], { settings: { membership_tax: 'on', sales_tax_rate: '6.625' } }));
-    t.eq('membership_tax = on sends tax_pct', taxed.tax_pct, 6.625);
+    const off = hold(holdCtx([], { settings: { membership_tax: 'off' } }));
+    t.eq('membership_tax = off sends no tax_pct', 'tax_pct' in off, false);
+    const rate = hold(holdCtx([], { settings: { sales_tax_rate: '7' } }));
+    t.eq('  ...and the rate follows sales_tax_rate', rate.tax_pct, 7);
     const priced = hold(holdCtx([], { settings: { price_matinee_founding_cents: '850' } }));
     t.eq('the price comes from Settings when set', priced.amount_cents, 850);
+  });
+
+  // --- Supporting Cast: $3, Matinee's slots and discount, no free rental -----
+  const SUPPORT = { tier: 'supporting_cast', tier_status: 'active', founding: 'FALSE', stripe_subscription_id: 'sub_1' };
+  block(() => {
+    const ctx = ctxWith({ cust: SUPPORT });
+    t.eq('Supporting Cast: 3 slots', ctx.rentalLimitFor_(cust(ctx)), 3);
+    const res = start(ctx);
+    t.eq('  ...never a free slot, even with nothing out: $0.50 off ($3 -> $2.50)',
+      [res.slot_type, res.base_cents, res.discount_cents], ['paid', 250, 50]);
+    t.eq('  ...and the rental is stamped with the tier', lastRental(ctx).tier_at_checkout, 'supporting_cast');
+    t.eq('a tier written as words still reads', ctxWith({ cust: Object.assign({}, SUPPORT, { tier: 'Supporting Cast' }) }).rentalLimitFor_(
+      { tier: 'Supporting Cast', tier_status: 'active' }), 3);
+  });
+  block(() => {
+    const ctx = ctxWith({ cust: SUPPORT, rentals: [] , settings: {} });
+    ctx.__store.Customers[0].free_rental_credits = 1;
+    const res = start(ctx);
+    t.eq('a Supporting Cast member\'s promo credit still works (no free slot to protect)', res.base_cents, 0);
+  });
+  block(() => {
+    const many = []; for (let i = 0; i < 200; i++) many.push(member(i, { tier: 'supporting_cast', founding: 'FALSE' }));
+    const ctx = holdCtx(many);
+    const h = hold(ctx, 'supporting_cast');
+    t.eq('uncapped: 200 members and it is still open', h.ok, true);
+    t.eq('  ...one Stripe price whatever the date', [h.price_key, h.amount_cents], ['supporting_cast', 300]);
+    t.eq('  ...after the founding date too', hold(holdCtx([], { today: '2027-01-02' }), 'supporting_cast').price_key, 'supporting_cast');
+    t.eq('  ...availability says open', ctx.getMembershipAvailability().supporting_cast, 'open');
+    const capped = holdCtx([member(1, { tier: 'supporting_cast', founding: 'FALSE' })], { settings: { cap_supporting: '1' } });
+    t.eq('  ...unless a cap_supporting row is added to Settings', hold(capped, 'supporting_cast').code, 'tier_full');
+  });
+  block(() => {
+    const ctx = holdCtx([]);
+    const res = activate(ctx, hold(ctx, 'supporting_cast').hold_id);
+    t.eq('joining in December is never a founding membership', [res.founding, cust(ctx).founding, cust(ctx).tier], [false, 'FALSE', 'supporting_cast']);
+    t.ok('  ...and the owner alert does not say founding', !ctx.__log.mails.some((m) => /founding/.test(m.body || m.text || '')));
   });
 
   // --- lookup (portal and the pause check) -------------------------------------------
@@ -475,8 +526,9 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     t.eq('open/closed per tier, never counts', [res.ok, res.phase, res.matinee, res.double_feature], [true, 'founding', 'open', 'closed']);
     t.ok('  ...no seat counts anywhere in the reply', !/taken|seats|remaining|"count"|cap_/.test(JSON.stringify(res)));
     t.eq('  ...with what each tier includes, from Settings', res.tiers,
-      { matinee: { price_cents: 800, slots: 3, free_slots: 1, discount_pct: 10 },
-        double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_pct: 20 } });
+      { supporting_cast: { price_cents: 300, slots: 3, free_slots: 0, discount_cents: 50, founding_price: false },
+        matinee: { price_cents: 800, slots: 3, free_slots: 1, discount_cents: 50, founding_price: true },
+        double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_cents: 100, founding_price: true } });
     t.eq('  ...and the free-slot terms', [res.keep_days, res.weekly_cents], [30, 500]);
     const std = holdCtx([], { today: '2027-01-02' }).getMembershipAvailability();
     ctx.__store.Customers.splice(1, 5);

@@ -11305,7 +11305,7 @@ function promoPriceHtml(nowCents, wasCents) {
 // `member.membership` is always an object from a 2026.11.30+ backend
 // ({tier:'none'} for a free account); an older backend sends nothing, and
 // that reads as a free account, so nothing changes until the deploy lands.
-var TIER_NAMES = { matinee: 'Matinee', double_feature: 'Double Feature' };
+var TIER_NAMES = { supporting_cast: 'Supporting Cast', matinee: 'Matinee', double_feature: 'Double Feature' };
 // Off until onboarding's membership-checkout / membership-portal functions
 // and backend 2026.12.01 are both deployed. Gates only the Join offer: a
 // member's own card (tier, MANAGE) shows regardless, and while this is
@@ -11510,9 +11510,13 @@ function fmtYmd_(ymd) {
 }
 
 function tierPerksText_(t) {
-  // t: { slots, free_slots, discount_pct } from either payload.
+  // t: { slots, free_slots, discount_cents } from either payload.
+  // Supporting Cast has no free rental, so it says "every rental".
+  if (!(t.free_slots > 0)) {
+    return t.slots + ' discs at a time &middot; ' + money(t.discount_cents) + ' off every rental &middot; member events';
+  }
   return t.slots + ' discs at a time &middot; ' + t.free_slots + ' free rental' + (t.free_slots === 1 ? '' : 's') +
-    ' out at once, kept up to ' + keepDaysFrom_() + ' days &middot; ' + t.discount_pct + '% off every other rental';
+    ' out at once, kept up to ' + keepDaysFrom_() + ' days &middot; ' + money(t.discount_cents) + ' off every other rental';
 }
 function keepDaysFrom_() {
   return (membershipAvail && membershipAvail.keep_days > 0) ? membershipAvail.keep_days : keepDays_();
@@ -11535,7 +11539,7 @@ function renderMembershipCard() {
       acctRow('Status', st[0], m.tier_status === 'past_due'
         ? 'Update your payment in Manage Membership' : '', st[1]) +
       acctRow('Includes', '', tierPerksText_(m)) +
-      (m.tier_status === 'active' || m.benefits
+      ((m.tier_status === 'active' || m.benefits) && m.free_slots > 0
         ? acctRow('Free rentals', (m.free_slots - Math.min(m.free_slots, freeSlotsUsed_())) + ' of ' + m.free_slots + ' open', '')
         : '') +
       (m.member_since ? acctRow('Member since', fmtYmd_(m.member_since), '') : '');
@@ -11564,17 +11568,20 @@ function renderMembershipCard() {
   var a = membershipAvail;
   var intro = m.tier_status === 'ended'
     ? 'Your membership has ended. You can join again any time.'
-    : 'More discs out at once, free rentals included, and a member price on the rest.';
+    : 'More discs out at once and a member price on every rental. Matinee and Double Feature add free rentals.';
   var html2 = '<div class="acct-row-sub" style="padding:0 0 10px;">' + intro + '</div>';
-  ['matinee', 'double_feature'].forEach(function(t) {
+  ['supporting_cast', 'matinee', 'double_feature'].forEach(function(t) {
     var info = (a.tiers || {})[t];
     if (!info) return;
     var open = a[t] === 'open';
     html2 += '<div class="acct-row" style="padding:12px 0;">' +
       '<div class="acct-row-main"><span class="acct-row-lbl">' + esc(tierName_(t)) + '</span>' +
-      '<span class="acct-row-val">' + money(info.price_cents) + '/month</span></div>' +
+      '<span class="acct-row-val">' + money(info.price_cents) + '/month plus tax</span></div>' +
       '<div class="acct-row-sub">' + tierPerksText_(info) +
-        (a.phase === 'founding' ? ' &middot; founding member price' : '') + '</div>' +
+        // founding_price rides each tier (Supporting Cast never has one);
+        // an older backend without it falls back to the phase.
+        ((info.founding_price !== undefined ? info.founding_price : a.phase === 'founding') ? ' &middot; founding member price' : '') +
+        (t === 'supporting_cast' ? ' &middot; supports Sci-Fi Dojo' : '') + '</div>' +
       (open
         ? '<button class="btn-primary" style="width:100%;margin:10px 0 0;" data-tier="' + t + '" onclick="goJoinMembership(this)">JOIN ' + esc(tierName_(t).toUpperCase()) + '</button>'
         : '<div class="acct-row-sub" style="padding-top:8px;color:var(--warning);">Full right now.</div>') +
@@ -12843,13 +12850,14 @@ function lookupItem(code) {
   var freeCredit = slot !== 'free' && freeCreditReady_();
   var baseCents  = (freeCredit || slot === 'free') ? 0 : Math.round((parseFloat(item.rental_price) > 0 ? parseFloat(item.rental_price) : 3) * 100);
   var baseWasCents = (!freeCredit && item.rental_price_was > 0) ? Math.round(parseFloat(item.rental_price_was) * 100) : 0;
-  // Paid member slot: the tier discount off the FULL price competes with
-  // any store-wide promo price, and the lower one wins. Never both
-  // (decision 2026-11-30), the same comparison doRentStart makes.
+  // Paid member slot: the tier's flat discount off the FULL price (never
+  // below $1) competes with any store-wide promo price, and the lower one
+  // wins. Never both (decision 2026-11-30), the same comparison
+  // doRentStart makes with memberPriceCents_.
   var memberPriced = false;
-  if (slot === 'paid' && !freeCredit && membership_().discount_pct > 0) {
+  if (slot === 'paid' && !freeCredit && membership_().discount_cents > 0) {
     var fullCents = baseWasCents > 0 ? baseWasCents : baseCents;
-    var memberCents = Math.round(fullCents * (100 - membership_().discount_pct) / 100);
+    var memberCents = fullCents <= 100 ? fullCents : Math.max(100, fullCents - membership_().discount_cents);
     if (memberCents < baseCents) { baseCents = memberCents; baseWasCents = fullCents; memberPriced = true; }
   }
   var dayRateHtml = dayRatePromoActive()
@@ -12880,7 +12888,7 @@ function lookupItem(code) {
   } else {
     headline = promoPriceHtml(baseCents, baseWasCents) + '<span class="ic-price-sub">plus tax &middot; 7 days</span>';
     fineMsg = (memberPriced ? '<div class="ic-feature">Your ' + esc(tierName_(membership_().tier)) + ' price: ' +
-      membership_().discount_pct + '% off.</div>' : '') +
+      money(membership_().discount_cents) + ' off.</div>' : '') +
       '<div class="ic-feature">Keep it longer for just ' + dayRateHtml + '/day plus tax &mdash; up to ' +
       money(item.cap_cents || 1000) + ' plus tax, max total.</div>' +
       'We will email you a reminder before it is due.' +
