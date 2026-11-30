@@ -128,7 +128,7 @@ module.exports = () => suite('rent.html: memberships', (t) => {
     const r = rig();
     const c = confirm(r);
     t.eq('a free account is priced exactly as before', [r.ctx.rentSelection.base_cents, r.ctx.rentSelection.slot], [300, 'none']);
-    t.ok('  ...with the usual pitch', /Keep it longer for just \$2\/day/.test(c));
+    t.ok('  ...with the usual pitch', /Keep it longer for just \$1\/day/.test(c));
     t.ok('  ...and no member wording', !/member|Matinee/i.test(c));
   });
 

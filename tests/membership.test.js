@@ -223,8 +223,8 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     const ctx = ctxWith({});
     const paid = ctx.computeAccrued_(rental('R', 'SFD-0100', 'paid',
       { base_price: 2.7, start_date: iso(9 * DAY), base_paid_date: iso(9 * DAY) }), ITEM);
-    t.eq('a paid-slot rental keeps the normal rules on its discounted base ($2.70 + $2)', paid.owed_total_cents, 470);
-    t.eq('  ...the discount never touches the day rate', paid.daily_cents, 200);
+    t.eq('a paid-slot rental keeps the normal rules on its discounted base ($2.70 + $1)', paid.owed_total_cents, 370);
+    t.eq('  ...the discount never touches the day rate', paid.daily_cents, 100);
   });
   block(() => {
     const ctx = ctxWith({ settings: { member_keep_days: 14, extended_fee_cents_per_week: 300 } });

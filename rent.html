@@ -869,7 +869,7 @@ select option{background:var(--panel2);color:var(--text);}
 
     <div id="checkoutAlert"></div>
     <button class="btn-primary d4" id="checkoutSubmitBtn" onclick="submitRent()" disabled>PAY &amp; RENT</button>
-    <p class="terms-line" id="rentTermsLine" style="margin-bottom:24px;">By paying, you agree to the <a href="https://scifidojo.com/terms" target="_blank">SFD Rental Terms</a>. The base price covers 7 days, then a $2/day extended rental fee applies until the disc is returned or the maximum total charge (base price included) is reached. NJ sales tax is added to every charge.</p>
+    <p class="terms-line" id="rentTermsLine" style="margin-bottom:24px;">By paying, you agree to the <a href="https://scifidojo.com/terms" target="_blank">SFD Rental Terms</a>. The base price covers 7 days, then a $1/day extended rental fee applies until the disc is returned or the maximum total charge (base price included) is reached. NJ sales tax is added to every charge.</p>
 
     <div class="card d2" id="hoursLocCard">
       <div class="card-body">
@@ -11250,7 +11250,7 @@ function money(cents) {
 // Extended-day rate for NEW rentals: the promo rate while one is live
 // (rides the customer payload), else the standard $2. Open rentals
 // accrue by the rate stamped on them server-side regardless of this.
-var STANDARD_DAY_RATE_CENTS = 200; // fallback + comparison baseline, mirrors backend RENT_DAILY_CENTS
+var STANDARD_DAY_RATE_CENTS = 100; // fallback + comparison baseline, mirrors backend RENT_DAILY_CENTS
 function dayRateCents() {
   return (member && member.active_promo && member.active_promo.daily_cents > 0)
     ? member.active_promo.daily_cents : STANDARD_DAY_RATE_CENTS;
