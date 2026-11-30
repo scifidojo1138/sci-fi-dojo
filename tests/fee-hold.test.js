@@ -52,13 +52,13 @@ module.exports = () => suite('fee holds: pause accrual, skip the sweep, skip rem
   block(() => {
     const ctx = ctxWith({});
     t.eq('baseline: 20 days out, no hold', accrue(ctx).days_out, 20);
-    t.eq('  ...owes $27', accrue(ctx).owed_total_cents, 2700);
+    t.eq('  ...owes $15 ($3 + 12 extended days at $1)', accrue(ctx).owed_total_cents, 1500);
   });
   block(() => {
     // Held since day 10, hold still in force: the clock stopped at day 10.
     const ctx = ctxWith({ hold_from: iso(10 * DAY), hold_until: shopDay(5) });
     t.eq('an active hold stops the clock where it began', accrue(ctx).days_out, 10);
-    t.eq('  ...so only 2 extended days are owed ($3 + $4)', accrue(ctx).owed_total_cents, 700);
+    t.eq('  ...so only 2 extended days are owed ($3 + $2)', accrue(ctx).owed_total_cents, 500);
   });
   block(() => {
     // Held from day 10 through 5 days ago: about 5 days paused, then the

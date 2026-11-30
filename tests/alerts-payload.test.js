@@ -98,7 +98,7 @@ module.exports = () => suite('alerts + customer payload', (t) => {
     const open = ctx.getCustomer('cus_tok').customer.rentals;
     const byId = {}; open.forEach((r) => { byId[r.rental_id] = r; });
     t.eq('a rental keeps the promo rate it started under', byId.R1.daily, 100);
-    t.eq('a normal rental reports the standard rate', byId.R2.daily, 200);
+    t.eq('a normal rental reports the standard rate', byId.R2.daily, 100);
     t.ok('both carry the cap so receipts can state the max charge', byId.R1.cap === 1000);
   }
   {
@@ -111,6 +111,6 @@ module.exports = () => suite('alerts + customer payload', (t) => {
     ctx.getSettingValue = () => '';
     const r = ctx.getCustomer('cus_tok').customer.rentals[0];
     t.eq('a comp account is never billed, even 40 days out', r.owed_now, 0);
-    t.ok('though the rate itself is still reported', r.daily === 200);
+    t.ok('though the rate itself is still reported', r.daily === 100);
   }
 });

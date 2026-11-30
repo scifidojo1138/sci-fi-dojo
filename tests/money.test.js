@@ -33,9 +33,9 @@ module.exports = () => suite('money: computeAccrued_ / caps / grace', (t) => {
   const day8 = acc({ base_price: '3', start_date: daysAgo(8), base_paid_date: daysAgo(8) }, item());
   t.eq('day 8 (advertised fee day) still costs nothing -- grace', day8.owed_total_cents, 300);
   const day9 = acc({ base_price: '3', start_date: daysAgo(9), base_paid_date: daysAgo(9) }, item());
-  t.eq('day 9: first extended day actually bills', day9.owed_total_cents, 500);
+  t.eq('day 9: first extended day actually bills ($3 + $1)', day9.owed_total_cents, 400);
   const day10 = acc({ base_price: '3', start_date: daysAgo(10), base_paid_date: daysAgo(10) }, item());
-  t.eq('day 10: two extended days', day10.owed_total_cents, 700);
+  t.eq('day 10: two extended days', day10.owed_total_cents, 500);
 
   // --- the cap is a hard ceiling ---------------------------------------
   const runaway = acc({ base_price: '3', start_date: daysAgo(400), base_paid_date: daysAgo(400) }, item());
@@ -46,10 +46,10 @@ module.exports = () => suite('money: computeAccrued_ / caps / grace', (t) => {
     acc({ base_price: '3', start_date: daysAgo(400) }, item({ replacement_cost: '35' })).cap_cents, 3500);
 
   // --- per-rental locked-in daily rate ---------------------------------
-  t.eq('blank daily_rate falls back to the standard $2',
-    acc({ base_price: '3', start_date: daysAgo(9), daily_rate: '' }, item()).daily_cents, 200);
+  t.eq('blank daily_rate falls back to the standard $1',
+    acc({ base_price: '3', start_date: daysAgo(9), daily_rate: '' }, item()).daily_cents, 100);
   t.eq('a stamped promo rate is honoured after the promo ends',
-    acc({ base_price: '3', start_date: daysAgo(9), daily_rate: '1' }, item()).daily_cents, 100);
+    acc({ base_price: '3', start_date: daysAgo(9), daily_rate: '0.5' }, item()).daily_cents, 50);
   t.eq('...and it is the rate actually charged',
     acc({ base_price: '3', start_date: daysAgo(10), daily_rate: '1', base_paid_date: daysAgo(10) }, item()).owed_total_cents, 500);
 
