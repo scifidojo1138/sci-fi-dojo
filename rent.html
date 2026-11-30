@@ -753,7 +753,7 @@ select option{background:var(--panel2);color:var(--text);}
          Rewind posts going forward. -->
     <div id="rewindSection"></div>
     <!-- Version: update to the current date whenever this file is edited -->
-    <div style="text-align:center;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);opacity:.4;padding-bottom:8px;letter-spacing:.1em;">v2026.11.26</div>
+    <div style="text-align:center;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);opacity:.4;padding-bottom:8px;letter-spacing:.1em;">v2026.12.01</div>
     <div class="spacer"></div>
   </div>
 
@@ -910,7 +910,7 @@ select option{background:var(--panel2);color:var(--text);}
       <button class="filter-btn"        id="filter-starred"   aria-pressed="false" onclick="setBrowseFilter('starred')">&#9733; Starred</button>
     </div>
     <div class="browse-filters">
-      <button class="filter-btn active" id="sort-az"  aria-pressed="true"  onclick="setBrowseSort('az')">A&ndash;Z</button>
+      <button class="filter-btn active" id="sort-az"  aria-pressed="true"  onclick="setBrowseSort('az')">A-Z</button>
       <button class="filter-btn"        id="sort-new" aria-pressed="false" onclick="setBrowseSort('new')">Newest</button>
     </div>
     <div class="note-toggle" id="noteToggleGenre" role="button" tabindex="0" aria-expanded="false" aria-controls="noteFieldsGenre" onclick="toggleNote('Genre')" style="margin:0 16px 4px;">
@@ -949,6 +949,11 @@ select option{background:var(--panel2);color:var(--text);}
     <div class="card d2">
       <div class="card-hdr">Account Info<div class="card-hdr-line"></div></div>
       <div class="card-body" id="accountInfoBody"></div>
+    </div>
+    <!-- Filled by renderMembershipCard(); hidden for staff accounts. -->
+    <div class="card d2" id="membershipCard" style="display:none;">
+      <div class="card-hdr">Membership<div class="card-hdr-line"></div></div>
+      <div class="card-body" id="membershipBody"></div>
     </div>
     <a class="mgmt-btn mgmt-change" id="accountCardLink" href="javascript:void(0)" role="button" onclick="goUpdateCard(this)" style="display:none;">UPDATE CARD</a>
     <a class="mgmt-btn mgmt-change" id="accountChangeLink" href="mailto:scifidojo@aol.com">UPDATE CONTACT INFO</a>
@@ -11290,6 +11295,69 @@ function promoPriceHtml(nowCents, wasCents) {
 }
 
 // ================================================================
+// MEMBERSHIPS (Phase 1, 2026-12-01)
+// ================================================================
+// The backend decides everything (slots, free slot vs paid, the member
+// discount, the free-slot fee); these helpers only PREDICT what rent_start
+// will pick so the item-confirm card can quote it. rent_start re-decides
+// and its answer is what gets charged.
+//
+// `member.membership` is always an object from a 2026.11.30+ backend
+// ({tier:'none'} for a free account); an older backend sends nothing, and
+// that reads as a free account, so nothing changes until the deploy lands.
+var TIER_NAMES = { matinee: 'Matinee', double_feature: 'Double Feature' };
+// Off until onboarding's membership-checkout / membership-portal functions
+// and backend 2026.12.01 are both deployed. Gates only the Join offer: a
+// member's own card (tier, MANAGE) shows regardless, and while this is
+// off nobody can become one. Flip to true to open sign-ups.
+var MEMBERSHIPS_OPEN = false;
+var MEMBERSHIP_CHECKOUT_FN = RENTAL_FN_BASE + '/membership-checkout';
+var MEMBERSHIP_PORTAL_FN   = RENTAL_FN_BASE + '/membership-portal';
+function membership_() { return (member && member.membership) || { tier: 'none' }; }
+function tierName_(t) { return TIER_NAMES[t] || ''; }
+// A member whose benefits are live: active, or past_due inside its grace.
+// Paused and ended members rent exactly like a free account.
+function isMember_() {
+  var m = membership_();
+  return !!member && !member.comp && !!TIER_NAMES[m.tier] && m.benefits === true;
+}
+function freeSlotsUsed_() {
+  return ((member && member.rentals) || []).filter(function(r) { return r.slot_type === 'free'; }).length;
+}
+// 'free' | 'paid' | 'none', mirroring doRentStart: a free slot whenever
+// one is open (counted over ACTIVE rentals, so a logged return reopens it).
+function nextSlot_() {
+  if (!isMember_()) return 'none';
+  return freeSlotsUsed_() < (membership_().free_slots || 0) ? 'free' : 'paid';
+}
+function isFreeSlot_(r) { return !!r && r.slot_type === 'free'; }
+function keepDays_() { var d = membership_().keep_days; return d > 0 ? d : 30; }
+// A rental's own weekly rate when it carries one (stamped by the backend),
+// else the membership's, else the decided $5.
+function weeklyCents_(r) {
+  if (r && r.weekly_cents > 0) return r.weekly_cents;
+  var w = membership_().weekly_cents;
+  return w > 0 ? w : 500;
+}
+// Plain text (showSuccess rows go through esc()). The grace day stays
+// unadvertised, the same as the 7-day window's.
+function freeSlotFeeText_(r, capCents) {
+  return 'No extended fee for ' + keepDays_() + ' days, then ' + money(weeklyCents_(r)) +
+    ' per week plus tax' + (capCents > 0 ? ', up to ' + money(capCents) + ' plus tax max total' : '');
+}
+// "Due back Dec 8" for an ordinary rental, "Keep until Dec 31" for a free
+// slot, which has no due date in the 7-day sense. Returns '' when the
+// start date is unknown, like dueDateStr.
+function rentalDueLabel_(r) {
+  if (isFreeSlot_(r)) {
+    var k = dueDateStr(r.start_date, keepDays_());
+    return k ? 'Keep until ' + k : '';
+  }
+  var d = dueDateStr(r.start_date);
+  return d ? 'Due back ' + d : '';
+}
+
+// ================================================================
 // STATE
 // ================================================================
 // Cabinet codes are hidden for now (2026-07-22): the locked-cabinet
@@ -11388,6 +11456,194 @@ async function goUpdateCard(el) {
     window.location.href = data.url;
   } catch(e) {
     reportClientError('goUpdateCard', e, '');
+    appBusy(false);
+    if (el) {
+      el.textContent = 'COULD NOT OPEN - TAP TO RETRY';
+      el.removeAttribute('aria-disabled');
+      setTimeout(function() { if (el.textContent === 'COULD NOT OPEN - TAP TO RETRY') el.textContent = orig; }, 5000);
+    }
+  }
+}
+
+// ----------------------------------------------------------------
+// MEMBERSHIP: join and manage (Phase 1, 2026-12-01)
+// ----------------------------------------------------------------
+// Both go through the onboarding Netlify functions, which talk to Stripe
+// and the backend; this page never sees a price ID or a subscription id.
+//   membership-checkout {token, tier} -> {ok, url} | {ok:false, code?, error}
+//   membership-portal   {token}       -> {ok, url} | {ok:false, error}
+// No Pause button yet: whether Stripe's portal can pause on this account
+// is still unconfirmed.
+var membershipAvail = null;      // public availability reply, or null
+var membershipAvailFailed = false;
+
+async function loadMembershipAvailability() {
+  try {
+    var res  = await fetchWithTimeout(BACKEND_URL + '?action=membership_availability');
+    var data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'unavailable');
+    membershipAvail = data;
+    membershipAvailFailed = false;
+  } catch (e) {
+    // Non-critical: the Join card says it could not load, nothing else.
+    membershipAvailFailed = true;
+  }
+  if (document.getElementById('screen-account') &&
+      document.getElementById('screen-account').classList.contains('active')) renderMembershipCard();
+}
+
+function membershipStatusLine_(m) {
+  if (m.tier_status === 'active') return ['Active', 'success'];
+  if (m.tier_status === 'past_due') return [m.benefits ? 'Payment due' : 'On hold: payment due', 'danger'];
+  if (m.tier_status === 'paused') return ['Paused' + (m.paused_until ? ' until ' + fmtYmd_(m.paused_until) : ''), 'dim'];
+  if (m.tier_status === 'ended') return ['Ended', 'dim'];
+  return [esc(m.tier_status || 'Unknown'), 'dim'];
+}
+
+// "2026-12-31" -> "Dec 31, 2026", read as a local calendar day. Never
+// new Date('YYYY-MM-DD'), which parses as UTC midnight and lands a day
+// early here.
+function fmtYmd_(ymd) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
+  if (!m) return '';
+  return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function tierPerksText_(t) {
+  // t: { slots, free_slots, discount_pct } from either payload.
+  return t.slots + ' discs at a time &middot; ' + t.free_slots + ' free rental' + (t.free_slots === 1 ? '' : 's') +
+    ' out at once, kept up to ' + keepDaysFrom_() + ' days &middot; ' + t.discount_pct + '% off every other rental';
+}
+function keepDaysFrom_() {
+  return (membershipAvail && membershipAvail.keep_days > 0) ? membershipAvail.keep_days : keepDays_();
+}
+
+function renderMembershipCard() {
+  var card = document.getElementById('membershipCard');
+  var body = document.getElementById('membershipBody');
+  if (!card || !body) return;
+  // Staff accounts stay exactly as they are (decision 2026-11-30).
+  if (!member || member.comp) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  var m = membership_();
+
+  // Current or lapsing member: what they have, and MANAGE.
+  if (TIER_NAMES[m.tier] && m.tier_status !== 'ended') {
+    var st = membershipStatusLine_(m);
+    var html =
+      acctRow('Tier', esc(tierName_(m.tier)), m.founding ? 'Founding member' : '') +
+      acctRow('Status', st[0], m.tier_status === 'past_due'
+        ? 'Update your payment in Manage Membership' : '', st[1]) +
+      acctRow('Includes', '', tierPerksText_(m)) +
+      (m.tier_status === 'active' || m.benefits
+        ? acctRow('Free rentals', (m.free_slots - Math.min(m.free_slots, freeSlotsUsed_())) + ' of ' + m.free_slots + ' open', '')
+        : '') +
+      (m.member_since ? acctRow('Member since', fmtYmd_(m.member_since), '') : '');
+    if (m.tier_status === 'paused') {
+      html += '<div class="acct-row-sub" style="padding:8px 0 0;">While paused, rentals are priced like a free account.</div>';
+    }
+    html += '<a class="mgmt-btn mgmt-change" style="width:100%;margin:12px 0 0;" href="javascript:void(0)" role="button" onclick="goMembershipPortal(this)">MANAGE MEMBERSHIP</a>' +
+      '<div id="membershipAlert"></div>';
+    body.innerHTML = html;
+    return;
+  }
+
+  // Free account, or a member whose membership ended: the Join options.
+  if (!MEMBERSHIPS_OPEN) { card.style.display = 'none'; return; }
+  if (!member.active) {
+    body.innerHTML = '<div class="acct-row-sub">Memberships open up once your account is active again.</div>';
+    return;
+  }
+  if (!membershipAvail) {
+    body.innerHTML = '<div class="acct-row-sub">' + (membershipAvailFailed
+      ? 'Membership details could not load. <a href="javascript:void(0)" onclick="loadMembershipAvailability()" style="color:inherit;">Tap to retry</a>.'
+      : 'Loading membership details...') + '</div>';
+    if (!membershipAvailFailed) loadMembershipAvailability();
+    return;
+  }
+  var a = membershipAvail;
+  var intro = m.tier_status === 'ended'
+    ? 'Your membership has ended. You can join again any time.'
+    : 'More discs out at once, free rentals included, and a member price on the rest.';
+  var html2 = '<div class="acct-row-sub" style="padding:0 0 10px;">' + intro + '</div>';
+  ['matinee', 'double_feature'].forEach(function(t) {
+    var info = (a.tiers || {})[t];
+    if (!info) return;
+    var open = a[t] === 'open';
+    html2 += '<div class="acct-row" style="padding:12px 0;">' +
+      '<div class="acct-row-main"><span class="acct-row-lbl">' + esc(tierName_(t)) + '</span>' +
+      '<span class="acct-row-val">' + money(info.price_cents) + '/month</span></div>' +
+      '<div class="acct-row-sub">' + tierPerksText_(info) +
+        (a.phase === 'founding' ? ' &middot; founding member price' : '') + '</div>' +
+      (open
+        ? '<button class="btn-primary" style="width:100%;margin:10px 0 0;" data-tier="' + t + '" onclick="goJoinMembership(this)">JOIN ' + esc(tierName_(t).toUpperCase()) + '</button>'
+        : '<div class="acct-row-sub" style="padding-top:8px;color:var(--warning);">Full right now.</div>') +
+      '</div>';
+  });
+  html2 += '<div class="acct-row-sub" style="padding-top:8px;">Billed monthly to your card through Stripe. Cancel any time in Manage Membership.</div>' +
+    '<div id="membershipAlert"></div>';
+  body.innerHTML = html2;
+}
+
+async function goJoinMembership(el) {
+  var tier = el && el.dataset ? el.dataset.tier : '';
+  var alertEl = document.getElementById('membershipAlert');
+  if (alertEl) alertEl.innerHTML = '';
+  var orig = el.textContent;
+  el.disabled = true; el.textContent = 'OPENING STRIPE CHECKOUT...';
+  appBusy(true);
+  try {
+    var res  = await fetchWithTimeout(MEMBERSHIP_CHECKOUT_FN, {
+      method: 'POST',
+      body: JSON.stringify({ token: token, tier: tier }),
+    });
+    var data = null;
+    try { data = await res.json(); } catch (pe) { data = null; }
+    if (!data) throw new Error('The membership service did not answer. Please try again.');
+    if (data.ok && data.url) {
+      el.textContent = 'REDIRECTING...';
+      window.location.href = data.url;
+      return;
+    }
+    appBusy(false);
+    el.disabled = false; el.textContent = orig;
+    if (data.code === 'tier_full') {
+      if (membershipAvail) membershipAvail[tier] = 'closed';
+      renderMembershipCard();
+      var a2 = document.getElementById('membershipAlert');
+      if (a2) a2.innerHTML = banner('warn', '&#9888;', esc(tierName_(tier)) + ' just filled up. Nothing was charged.');
+      return;
+    }
+    if (data.code === 'already_member') {
+      await refreshAfterRent();
+      renderMembershipCard();
+      return;
+    }
+    throw new Error(data.error || 'Could not open checkout.');
+  } catch (e) {
+    reportClientError('goJoinMembership', e, tier);
+    appBusy(false);
+    el.disabled = false; el.textContent = orig;
+    var a3 = document.getElementById('membershipAlert');
+    if (a3) a3.innerHTML = banner('err', '&#9888;', 'Could not open checkout. Nothing was charged. ' + esc(e.message || ''));
+  }
+}
+
+async function goMembershipPortal(el) {
+  var orig = el ? el.textContent : '';
+  if (el) { el.textContent = 'OPENING...'; el.setAttribute('aria-disabled', 'true'); }
+  appBusy(true);
+  try {
+    var res  = await fetchWithTimeout(MEMBERSHIP_PORTAL_FN, {
+      method: 'POST',
+      body: JSON.stringify({ token: token }),
+    });
+    var data = await res.json();
+    if (!data.ok || !data.url) throw new Error(data.error || 'Could not open membership settings.');
+    if (el) el.textContent = 'REDIRECTING...';
+    window.location.href = data.url;
+  } catch (e) {
+    reportClientError('goMembershipPortal', e, '');
     appBusy(false);
     if (el) {
       el.textContent = 'COULD NOT OPEN - TAP TO RETRY';
@@ -11512,12 +11768,14 @@ var acctGrantTimer = null;
 
 var rentedReturn = false;      // true when arriving back from Stripe Checkout (payment)
 var cardUpdatedReturn = false; // true when arriving back from Stripe Checkout (card update)
+var joinedReturn = false;      // true when arriving back from a membership Checkout (?joined=1)
 
 (function init() {
   var p = new URLSearchParams(window.location.search);
   token = p.get('token') || p.get('t') || null;
   rentedReturn = p.get('rented') === '1';
   cardUpdatedReturn = p.get('card_updated') === '1';
+  joinedReturn = p.get('joined') === '1';
 
   if (!token) {
     // New customer: the signup screen IS the front door. No account
@@ -11535,7 +11793,7 @@ var cardUpdatedReturn = false; // true when arriving back from Stripe Checkout (
     // dashboard can show a "finalizing" banner until the rental lands.
     setFinalizing();
   }
-  if (rentedReturn || cardUpdatedReturn) {
+  if (rentedReturn || cardUpdatedReturn || joinedReturn) {
     // Drop the flags from the URL so refreshes are clean
     try { history.replaceState(null, '', window.location.pathname + '?token=' + encodeURIComponent(token)); } catch(e) {}
   }
@@ -11700,6 +11958,7 @@ function normalizeCustomer(c) {
   c.rentals        = open.filter(function(r) { return r.status === 'active'; });
   c.return_pending = open.filter(function(r) { return r.status === 'return_pending'; });
   c.tier_limit     = c.rental_limit || 1;
+  if (!c.membership) c.membership = { tier: 'none' }; // pre-2026.11.30 backend
   return c;
 }
 
@@ -11762,6 +12021,21 @@ async function loadMember(tok) {
           var data3 = await res3.json();
           if (data3.ok) member = normalizeCustomer(data3.customer);
         } catch(e3) {}
+      }
+    }
+
+    // Back from a membership Checkout: the activation webhook can lag the
+    // redirect the same way. Poll briefly; if it still has not landed, the
+    // dashboard says so with tap-to-refresh rather than looking unchanged.
+    if (joinedReturn && !isMember_()) {
+      for (var jtries = 0; jtries < 4 && !isMember_(); jtries++) {
+        setMsg('Activating your membership...');
+        await new Promise(function(r) { setTimeout(r, 2500); });
+        try {
+          var resJ  = await fetchWithTimeout(BACKEND_URL + '?action=customer&key=' + encodeURIComponent(API_KEY) + '&token=' + encodeURIComponent(tok));
+          var dataJ = await resJ.json();
+          if (dataJ.ok) member = normalizeCustomer(dataJ.customer);
+        } catch(eJ) {}
       }
     }
 
@@ -12194,6 +12468,17 @@ function renderStatus() {
   } else if (cardUpdatedReturn) {
     banners += banner('ok', '&#10003;', 'Card updated. You are all set.');
   }
+  if (joinedReturn) {
+    banners += isMember_()
+      ? banner('ok', '&#10003;', 'Welcome to ' + esc(tierName_(membership_().tier)) + '. Your membership is active.')
+      : banner('info', '&#8987;', 'Payment received. Your membership is activating and will show here shortly. ' +
+          '<a href="javascript:void(0)" onclick="refreshFromBanner()" style="color:inherit;">Tap to refresh</a>.');
+  }
+  if (!member.comp && membership_().tier_status === 'past_due' && TIER_NAMES[membership_().tier]) {
+    banners += banner('err', '&#128179;', 'Your membership payment did not go through. ' +
+      (membership_().benefits ? 'Your member benefits continue for a few days while it is sorted. ' : 'Member benefits are on hold until it is. ') +
+      '<a href="javascript:void(0)" role="button" onclick="goMembershipPortal(this)" style="color:inherit;font-weight:700;">MANAGE MEMBERSHIP</a>');
+  }
   if (member.comp) {
     banners += banner('info', '&#127916;', 'Staff account. Rentals are logged like any other, but nothing is ever charged.');
   }
@@ -12304,6 +12589,8 @@ function renderCurrentRentals() {
     // stays correct even if today's live promo has since changed.
     var line2 = member.comp
       ? 'Day ' + esc(r.days_out) + ' &bull; no charge (staff account)'
+      : isFreeSlot_(r)
+      ? rentalDueLabel_(r) + ' &bull; member rental' + (r.owed_total > 0 ? ' &bull; ' + money(r.owed_total) + ' so far plus tax' : '')
       : 'Due back ' + dueDateStr(r.start_date) + ' &bull; ' + money(r.owed_total) + ' so far plus tax &bull; ' +
         money(r.daily > 0 ? r.daily : dayRateCents()) + '/day if kept longer';
     return '<div class="stat-card tappable" style="grid-column:span 2;margin:0 16px 12px;" role="button" tabindex="0" data-rid="' + esc(r.rental_id) + '" onclick="showRentalReceipt(this.dataset.rid)">' +
@@ -12367,14 +12654,20 @@ function showRentalReceipt(rentalId) {
   ];
   if (open) {
     rows.push({ k: 'STATUS', v: r.status === 'return_pending' ? 'Logged as returned' : 'Active — Day ' + r.days_out });
-    if (r.status === 'active') rows.push({ k: 'DUE BACK', v: dueDateStr(r.start_date) });
+    if (r.status === 'active') {
+      rows.push(isFreeSlot_(r)
+        ? { k: 'KEEP UNTIL', v: dueDateStr(r.start_date, keepDays_()) }
+        : { k: 'DUE BACK', v: dueDateStr(r.start_date) });
+    }
+    if (isFreeSlot_(r)) rows.push({ k: 'RENTAL', v: 'Member free rental' });
     // r.paid = actually charged so far; r.owed_total (accrued) can run
     // ahead of it between sweeps -- and this screen's whole job is proof
     // of payment, so it must show the charged figure, never the accrual.
-    rows.push({ k: 'PAID SO FAR', v: member.comp ? 'No charge (staff account)' : money(r.paid) + ' plus tax' });
+    rows.push({ k: 'PAID SO FAR', v: member.comp ? 'No charge (staff account)' :
+      (isFreeSlot_(r) && !(r.paid > 0)) ? 'Nothing yet' : money(r.paid) + ' plus tax' });
     // Only while still accruing (active) -- a return already logged
     // (return_pending) has frozen accrual, so a day rate is moot there.
-    if (!member.comp && r.status === 'active') rows.push({ k: 'KEEP IT LONGER', v: extendedFeeText_(r.daily) });
+    if (!member.comp && r.status === 'active') rows.push({ k: 'KEEP IT LONGER', v: isFreeSlot_(r) ? freeSlotFeeText_(r) : extendedFeeText_(r.daily) });
     if (!member.comp) rows.push({ k: 'MAXIMUM TOTAL CHARGE', v: money(r.cap) + ' plus tax' });
     if (SHOW_CABINET_CODES && r.status === 'active') rows.push({ k: 'CABINET CODE', v: member.cabinet_code || 'See the Rent screen' });
   } else {
@@ -12545,9 +12838,20 @@ function lookupItem(code) {
   }
 
   var item       = result.item;
-  var freeCredit = freeCreditReady_();
-  var baseCents  = freeCredit ? 0 : Math.round((parseFloat(item.rental_price) > 0 ? parseFloat(item.rental_price) : 3) * 100);
+  var slot       = member.comp ? 'none' : nextSlot_();
+  // A free slot never spends a promo credit (same rule as doRentStart).
+  var freeCredit = slot !== 'free' && freeCreditReady_();
+  var baseCents  = (freeCredit || slot === 'free') ? 0 : Math.round((parseFloat(item.rental_price) > 0 ? parseFloat(item.rental_price) : 3) * 100);
   var baseWasCents = (!freeCredit && item.rental_price_was > 0) ? Math.round(parseFloat(item.rental_price_was) * 100) : 0;
+  // Paid member slot: the tier discount off the FULL price competes with
+  // any store-wide promo price, and the lower one wins. Never both
+  // (decision 2026-11-30), the same comparison doRentStart makes.
+  var memberPriced = false;
+  if (slot === 'paid' && !freeCredit && membership_().discount_pct > 0) {
+    var fullCents = baseWasCents > 0 ? baseWasCents : baseCents;
+    var memberCents = Math.round(fullCents * (100 - membership_().discount_pct) / 100);
+    if (memberCents < baseCents) { baseCents = memberCents; baseWasCents = fullCents; memberPriced = true; }
+  }
   var dayRateHtml = dayRatePromoActive()
     ? '<s style="opacity:.6;">' + money(standardDayRateCents()) + '</s> ' + dayRateStr()
     : dayRateStr();
@@ -12560,6 +12864,13 @@ function lookupItem(code) {
   var fineMsg;
   if (member.comp) {
     fineMsg = '<strong>Staff account</strong>: no charge. The rental is still logged.';
+  } else if (slot === 'free') {
+    // No reminder-email line: the day 5/7/8 reminders skip free slots,
+    // and no card line, since nothing is charged now.
+    headline = 'Included<span class="ic-price-sub">with your ' + esc(tierName_(membership_().tier)) + ' membership</span>';
+    fineMsg = '<div class="ic-feature">Keep it up to ' + keepDays_() + ' days with no extended fee. After that, ' +
+      money(weeklyCents_(null)) + ' per week plus tax, up to ' + money(item.cap_cents || 1000) + ' plus tax max total.</div>' +
+      'This uses one of your free member rentals. Return it to free the slot for your next one.';
   } else if (freeCredit) {
     headline = 'Free!';
     fineMsg = '<div class="ic-feature">Your promo credit covers the first 7 days. Keep it longer for just ' + dayRateHtml +
@@ -12568,24 +12879,29 @@ function lookupItem(code) {
       (member.has_card ? ' Your saved card is on file for any extended days.' : ' You will enter a card on the next screen — not charged now.');
   } else {
     headline = promoPriceHtml(baseCents, baseWasCents) + '<span class="ic-price-sub">plus tax &middot; 7 days</span>';
-    fineMsg = '<div class="ic-feature">Keep it longer for just ' + dayRateHtml + '/day plus tax &mdash; up to ' +
+    fineMsg = (memberPriced ? '<div class="ic-feature">Your ' + esc(tierName_(membership_().tier)) + ' price: ' +
+      membership_().discount_pct + '% off.</div>' : '') +
+      '<div class="ic-feature">Keep it longer for just ' + dayRateHtml + '/day plus tax &mdash; up to ' +
       money(item.cap_cents || 1000) + ' plus tax, max total.</div>' +
       'We will email you a reminder before it is due.' +
       (member.has_card ? ' Charged to your saved card.' : ' You will enter your card on the next screen.');
   }
 
   area.innerHTML = itemConfirmCard('ok', fineMsg, item, headline);
-  rentSelection = { item_id: item.item_id, title: item.title, base_cents: baseCents, cap_cents: item.cap_cents };
+  rentSelection = { item_id: item.item_id, title: item.title, base_cents: baseCents, cap_cents: item.cap_cents, slot: slot };
   var btn = document.getElementById('checkoutSubmitBtn');
   btn.disabled = false;
-  btn.textContent = rentButtonLabel(baseCents, freeCredit);
+  btn.textContent = rentButtonLabel(baseCents, freeCredit, slot);
 }
 
 // No card on file yet means this tap redirects to Stripe Checkout --
 // naming Stripe on the button itself (added 2026-07-20) so that hop
 // isn't a surprise, the way it can be for a first-time customer.
-function rentButtonLabel(baseCents, isFree) {
+// A member's free slot never goes to Stripe (start-rental confirms it
+// directly, like comp), so it never names Stripe either.
+function rentButtonLabel(baseCents, isFree, slot) {
   if (member.comp) return 'RENT (NO CHARGE)';
+  if (slot === 'free') return 'CONFIRM MEMBER RENTAL';
   if (isFree) return member.has_card ? 'CONFIRM FREE RENTAL' : 'CONFIRM FREE RENTAL VIA STRIPE';
   return member.has_card ? 'PAY ' + money(baseCents) + ' & RENT' : 'PAY ' + money(baseCents) + ' VIA STRIPE';
 }
@@ -12805,7 +13121,8 @@ async function submitRent() {
   var wasFree = !member.comp && rentSelection.base_cents === 0;
   var btn = document.getElementById('checkoutSubmitBtn');
   btn.disabled = true;
-  btn.textContent = member.comp ? 'LOGGING RENTAL...' : wasFree ? (member.has_card ? 'CONFIRMING...' : 'OPENING STRIPE CHECKOUT...') : (member.has_card ? 'CHARGING CARD...' : 'OPENING STRIPE CHECKOUT...');
+  var slot = rentSelection.slot || 'none';
+  btn.textContent = member.comp ? 'LOGGING RENTAL...' : slot === 'free' ? 'CONFIRMING...' : wasFree ? (member.has_card ? 'CONFIRMING...' : 'OPENING STRIPE CHECKOUT...') : (member.has_card ? 'CHARGING CARD...' : 'OPENING STRIPE CHECKOUT...');
 
   try {
     // The Netlify function validates via the backend, then either returns a
@@ -12838,7 +13155,10 @@ async function submitRent() {
     // Saved card charged instantly, or a free/comp rental confirmed
     // directly -- refresh the account and celebrate.
     await refreshAfterRent();
-    celebrateRent_(data.rental_id, wasFree);
+    // start-rental answers a free-slot rental with slot_type:'free' (not
+    // free:true, which is the promo-credit answer). Its word wins over
+    // the prediction made when the card was drawn.
+    celebrateRent_(data.rental_id, wasFree, data.slot_type || slot);
   } catch(e) {
     reportClientError('submitRent', e, rentSelection ? rentSelection.item_id : '');
 
@@ -12857,11 +13177,11 @@ async function submitRent() {
     if (unknown && rentSelection) {
       btn.textContent = 'CHECKING YOUR RENTAL...';
       var landed = await findOpenRentalForItem_(rentSelection.item_id);
-      if (landed) { celebrateRent_(landed.rental_id, wasFree); return; }
+      if (landed) { celebrateRent_(landed.rental_id, wasFree, landed.slot_type || slot); return; }
     }
 
     btn.disabled = false;
-    btn.textContent = rentButtonLabel(rentSelection.base_cents, wasFree);
+    btn.textContent = rentButtonLabel(rentSelection.base_cents, wasFree, slot);
     // Only an unknown outcome that reconciled to nothing stays unknown.
     // A completed refusal from our own function has a real answer and
     // keeps its own copy, decline code and all.
@@ -12872,15 +13192,22 @@ async function submitRent() {
 
 // The success screen, shared by the normal path and by an abort that
 // turned out to have worked.
-function celebrateRent_(rentalId, wasFree) {
+function celebrateRent_(rentalId, wasFree, slotType) {
+  var freeSlot = !member.comp && slotType === 'free';
+  var tierLbl  = tierName_(membership_().tier) || 'member';
   var rentSuccessRows = [
     { k: 'ITEM', v: rentSelection.title + ' (' + rentSelection.item_id + ')' },
-    { k: 'CHARGED', v: member.comp ? 'No charge (staff account)' : wasFree ? 'Free (promo credit)' : money(rentSelection.base_cents) + ' plus tax (covers 7 days)' },
-    { k: 'KEEP IT LONGER', v: member.comp ? 'Still no charge' : extendedFeeText_(0, rentSelection.cap_cents) },
+    { k: 'CHARGED', v: member.comp ? 'No charge (staff account)' :
+                       freeSlot ? 'Included with your ' + tierLbl + ' membership' :
+                       wasFree ? 'Free (promo credit)' : money(rentSelection.base_cents) + ' plus tax (covers 7 days)' },
+    { k: 'KEEP IT LONGER', v: member.comp ? 'Still no charge' :
+                              freeSlot ? freeSlotFeeText_(null, rentSelection.cap_cents) :
+                              extendedFeeText_(0, rentSelection.cap_cents) },
   ];
   if (SHOW_CABINET_CODES) rentSuccessRows.push({ k: 'CABINET CODE', v: member.cabinet_code || 'See the Rent screen' });
   showSuccess('co', 'Enjoy the Movie!',
     member.comp ? 'Logged and ready. Grab your disc from the shelf.' :
+    freeSlot    ? 'A member rental, ready to go. Grab your disc from the shelf.' :
     wasFree     ? 'Your promo credit covered this one. Grab your disc from the shelf.' :
                   'Paid and ready. Grab your disc from the shelf.',
     rentSuccessRows);
@@ -12990,10 +13317,10 @@ function goReturn() {
 // the fixed 7-day included window. Client-side only -- the window is a
 // constant, so this is exact, not an estimate, and needs no extra
 // backend field. Returns '' when start_date is missing/unparseable.
-function dueDateStr(startDate) {
+function dueDateStr(startDate, days) {
   var startMs = new Date(startDate).getTime();
   if (isNaN(startMs)) return '';
-  return new Date(startMs + 7 * 86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return new Date(startMs + (days > 0 ? days : 7) * 86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 // Read-only view of discs already in the Return Bin -- no customer
@@ -13006,14 +13333,14 @@ function renderReturnBinSection() {
     '<div class="section-hdr" style="margin-top:8px;">IN THE RETURN BIN<div class="section-hdr-line"></div></div>' +
     '<div class="card"><div class="card-body">' +
     member.return_pending.map(function(r) {
-      var dueStr = dueDateStr(r.start_date);
+      var dueStr = rentalDueLabel_(r);
       return '<div class="rental-item">' +
         '<div class="ri-disc">&#128236;</div>' +
         '<div class="ri-info">' +
           '<div class="ri-title">' + esc(r.title) + '</div>' +
           '<div class="ri-meta">' + esc(r.item_id) + ' &middot; ' + esc(r.format) + '</div>' +
           '<div class="ri-due" style="color:var(--text-dim);">' +
-            (dueStr ? 'Due back ' + dueStr + ' &middot; ' : '') +
+            (dueStr ? dueStr + ' &middot; ' : '') +
             'Awaiting check-in</div>' +
         '</div>' +
         '</div>';
@@ -13044,8 +13371,8 @@ function renderReturnList() {
   list.innerHTML = member.rentals.map(function(r) {
     var sel    = returnSelected.includes(r.rental_id);
     var locked = returnUnlockMinutes(r) > 0;
-    var dueStr = dueDateStr(r.start_date);
-    var costLine = (dueStr ? 'Due back ' + dueStr + ' &middot; ' : '') + (member.comp
+    var dueStr = rentalDueLabel_(r);
+    var costLine = (dueStr ? dueStr + ' &middot; ' : '') + (member.comp
       ? 'Day ' + esc(r.days_out) + ' &middot; no charge (staff account)'
       : 'Day ' + esc(r.days_out) + ' &middot; ' + money(r.owed_total) + ' so far plus tax' +
         (r.owed_now > 0 ? ' &middot; ' + money(r.owed_now) + ' plus tax billed at check-in' : ' &middot; fully covered'));
@@ -13147,8 +13474,8 @@ function goRentals() {
       var stateTag = pending
         ? '<span class="ri-tag ri-tag-pending">RETURN BIN</span>'
         : '<span class="ri-tag ri-tag-out">OUT NOW</span>';
-      var dueStr = !pending ? dueDateStr(r.start_date) : ''; // bin items are already back
-      var duePrefix = dueStr ? 'Due back ' + dueStr + ' &middot; ' : '';
+      var dueStr = !pending ? rentalDueLabel_(r) : ''; // bin items are already back
+      var duePrefix = dueStr ? dueStr + ' &middot; ' : '';
       var costBlock = pending
         ? '<div class="ri-due" style="color:var(--text-dim);">Charges stopped. ' + (r.owed_now > 0 ? money(r.owed_now) + ' plus tax billed at check-in.' : 'Nothing more owed.') + '</div>'
         : member.comp
@@ -14005,7 +14332,9 @@ function goAccount() {
                       (member.has_card ? 'success' : 'dim');
 
   document.getElementById('accountInfoBody').innerHTML =
-    acctRow('Plan', 'Free Account', 'No deposit, no monthly fee &middot; pay only when you rent') +
+    (isMember_()
+      ? acctRow('Plan', esc(tierName_(membership_().tier)) + ' Member', 'Monthly membership &middot; details below')
+      : acctRow('Plan', 'Free Account', 'No deposit, no monthly fee &middot; pay only when you rent')) +
     acctRow('Status', statusText, 'pay per rental', statusCls) +
     acctRow('Name', esc(member.display_name) || 'Not provided') +
     acctRow('Email', esc(member.email) || 'Not provided') +
@@ -14041,6 +14370,7 @@ function goAccount() {
     : 'The base price covers your first 7 days, then a ' + dayRateStr() +
       '/day extended rental fee is billed to your saved card until the disc is returned or the maximum total charge (base price included) is reached. NJ sales tax is added to every charge.';
 
+  renderMembershipCard();
   showScreen('screen-account');
 }
 

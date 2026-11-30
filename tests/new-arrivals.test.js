@@ -185,7 +185,7 @@ module.exports = async () => {
       t.eq('/collection defaults to A-Z, unchanged', gridOrder(),
         ['SFD-0001', 'SFD-0010', 'SFD-1229', 'SFD-1230', 'SFD-0500']);
       const chips = col.els.sortChips.children;
-      t.eq('a sort row is offered', chips.map((c) => c.textContent), ['A–Z', 'Newest']);
+      t.eq('a sort row is offered', chips.map((c) => c.textContent), ['A-Z', 'Newest']);
       t.eq('  ...with A-Z selected', chips[0].getAttribute('aria-pressed'), 'true');
       chips[1].__click();
       t.eq('Newest: newest first, same day by higher SFD number, undated last', gridOrder(),
