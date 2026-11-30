@@ -11,7 +11,7 @@ const RENT = path.join(__dirname, '..', 'rent.html');
 const text = (h) => String(h || '').replace(/<[^>]+>/g, '').replace(/&middot;/g, '·').replace(/&bull;/g, '•');
 
 const MATINEE = { tier: 'matinee', tier_status: 'active', benefits: true, founding: true,
-  member_since: '2026-12-01', slots: 3, free_slots: 1, free_slots_used: 0, discount_pct: 10,
+  member_since: '2026-12-01', slots: 3, free_slots: 1, free_slots_used: 0, discount_cents: 50,
   keep_days: 30, weekly_cents: 500 };
 const ITEM = { item_id: 'SFD-0100', title: 'Alien', format: 'DVD', status: 'available',
   collection: 'general', rental_price: 3, cap_cents: 2500 };
@@ -79,30 +79,50 @@ module.exports = () => suite('rent.html: memberships', (t) => {
   block(() => {
     const r = rig(MATINEE, { rentals: [freeRental()] });
     const c = confirm(r);
-    t.eq('paid slot: 10% off $3 is $2.70', r.ctx.rentSelection.base_cents, 270);
-    t.ok('  ...shown against the full price', /\$3\s*\$2\.70/.test(c));
-    t.ok('  ...and named as the member price', /Your Matinee price: 10% off/.test(c));
-    t.eq('  ...on the PAY button', r.els.checkoutSubmitBtn.textContent, 'PAY $2.70 & RENT');
+    t.eq('paid slot: $0.50 off $3 is $2.50', r.ctx.rentSelection.base_cents, 250);
+    t.ok('  ...shown against the full price', /\$3\s*\$2\.50/.test(c));
+    t.ok('  ...and named as the member price', /Your Matinee price: \$0\.50 off/.test(c));
+    t.eq('  ...on the PAY button', r.els.checkoutSubmitBtn.textContent, 'PAY $2.50 & RENT');
   });
   block(() => {
-    const dbl = Object.assign({}, MATINEE, { tier: 'double_feature', slots: 4, free_slots: 2, discount_pct: 20 });
+    const dbl = Object.assign({}, MATINEE, { tier: 'double_feature', slots: 4, free_slots: 2, discount_cents: 100 });
     const r = rig(dbl, { rentals: [freeRental('R1'), freeRental('R2')] });
     confirm(r, 'SFD-0200');
-    t.eq('Double Feature: 20% off a $5 box set is $4', r.ctx.rentSelection.base_cents, 400);
+    t.eq('Double Feature: $1 off a $5 box set is $4', r.ctx.rentSelection.base_cents, 400);
   });
   block(() => {
-    // Store-wide promo already at $2: below the member's $2.70, so it wins
+    const dbl = Object.assign({}, MATINEE, { tier: 'double_feature', slots: 4, free_slots: 2, discount_cents: 100 });
+    const r = rig(dbl, { rentals: [freeRental('R1'), freeRental('R2')] });
+    r.ctx.catalogByIdCache['SFD-0100'].rental_price = 1.5;
+    confirm(r);
+    t.eq('the app never quotes below $1 ($1.50 - $1 shows $1, as the backend charges)', r.ctx.rentSelection.base_cents, 100);
+  });
+  block(() => {
+    // Store-wide promo already at $2: below the member's $2.50, so it wins
     // and the member line is not shown. Never both.
     const r = rig(MATINEE, { rentals: [freeRental()] });
     Object.assign(r.ctx.catalogByIdCache['SFD-0100'], { rental_price: 2, rental_price_was: 3 });
     const c = confirm(r);
     t.eq('a cheaper store promo wins over the member discount', r.ctx.rentSelection.base_cents, 200);
     t.ok('  ...without claiming the member price', !/Matinee price/.test(c));
-    // Promo at $2.90: the member's $2.70 off the FULL $3 wins, not 10% off $2.90.
+    // Promo at $2.90: the member's $2.50 off the FULL $3 wins, not $0.50 off $2.90.
     const r2 = rig(MATINEE, { rentals: [freeRental()] });
     Object.assign(r2.ctx.catalogByIdCache['SFD-0100'], { rental_price: 2.9, rental_price_was: 3 });
     confirm(r2);
-    t.eq('  ...and a smaller promo loses to it, with no stacking', r2.ctx.rentSelection.base_cents, 270);
+    t.eq('  ...and a smaller promo loses to it, with no stacking', r2.ctx.rentSelection.base_cents, 250);
+  });
+  block(() => {
+    const sc = { tier: 'supporting_cast', tier_status: 'active', benefits: true, founding: false, slots: 3,
+      free_slots: 0, free_slots_used: 0, discount_cents: 50, keep_days: 30, weekly_cents: 500 };
+    const r = rig(sc);
+    t.eq('Supporting Cast never predicts a free slot', r.ctx.nextSlot_(), 'paid');
+    const c = confirm(r);
+    t.eq('  ...$0.50 off from the first rental', r.ctx.rentSelection.base_cents, 250);
+    t.ok('  ...named as the Supporting Cast price', /Your Supporting Cast price: \$0\.50 off/.test(c));
+    t.ok('  ...and never "Included"', !/Included/.test(c));
+    r.ctx.renderMembershipCard();
+    const card = text(r.els.membershipBody.innerHTML);
+    t.ok('  ...its card says $0.50 off every rental, with no free-rental line', /\$0\.50 off every rental/.test(card) && !/Free rentals/.test(card) && !/free rental/.test(card));
   });
   block(() => {
     const r = rig();
@@ -155,7 +175,7 @@ module.exports = () => suite('rent.html: memberships', (t) => {
     r.ctx.renderMembershipCard();
     const c = text(r.els.membershipBody.innerHTML);
     t.ok('a member sees their tier and founding status', /Matinee/.test(c) && /Founding member/.test(c));
-    t.ok('  ...what it includes', /3 discs at a time · 1 free rental out at once, kept up to 30 days · 10% off/.test(c));
+    t.ok('  ...what it includes', /3 discs at a time · 1 free rental out at once, kept up to 30 days · \$0\.50 off every other rental/.test(c));
     t.ok('  ...and MANAGE MEMBERSHIP', /MANAGE MEMBERSHIP/.test(c));
     t.ok('  ...and no Pause button (not wired yet)', !/PAUSE/i.test(c));
     t.ok('  ...and no Join button', !/JOIN/.test(c));
@@ -167,12 +187,18 @@ module.exports = () => suite('rent.html: memberships', (t) => {
   });
   block(() => {
     const r = rig();
-    r.ctx.membershipAvail = { ok: true, phase: 'founding', matinee: 'open', double_feature: 'closed', keep_days: 30, weekly_cents: 500,
-      tiers: { matinee: { price_cents: 800, slots: 3, free_slots: 1, discount_pct: 10 },
-               double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_pct: 20 } } };
+    r.ctx.membershipAvail = { ok: true, phase: 'founding', supporting_cast: 'open', matinee: 'open', double_feature: 'closed', keep_days: 30, weekly_cents: 500,
+      tiers: { supporting_cast: { price_cents: 300, slots: 3, free_slots: 0, discount_cents: 50, founding_price: false },
+               matinee: { price_cents: 800, slots: 3, free_slots: 1, discount_cents: 50, founding_price: true },
+               double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_cents: 100, founding_price: true } } };
     r.ctx.renderMembershipCard();
     const c = text(r.els.membershipBody.innerHTML);
+    t.ok('Supporting Cast is offered first at $3', c.indexOf('Supporting Cast$3/month') !== -1 && c.indexOf('Supporting Cast$3') < c.indexOf('Matinee$8/month'));
+    t.ok('  ...with JOIN SUPPORTING CAST', /JOIN SUPPORTING CAST/.test(c));
+    const scLine = c.slice(c.indexOf('Supporting Cast$'), c.indexOf('JOIN SUPPORTING CAST'));
+    t.ok('  ...no founding label on it, and it says it supports the shop', !/founding/.test(scLine) && /supports Sci-Fi Dojo/.test(scLine));
     t.ok('a free account sees both tiers with their prices', /Matinee\$8\/month/.test(c) && /Double Feature\$14\/month/.test(c));
+    t.ok('  ...each labelled plus tax', /Supporting Cast\$3\/month plus tax/.test(c) && /Matinee\$8\/month plus tax/.test(c) && /Double Feature\$14\/month plus tax/.test(c));
     t.ok('  ...the founding label', /founding member price/.test(c));
     t.ok('  ...JOIN for an open tier', /JOIN MATINEE/.test(c));
     t.ok('  ...and "Full right now" for a closed one, with no button', /Full right now/.test(c) && !/JOIN DOUBLE FEATURE/.test(c));
@@ -210,8 +236,8 @@ const joinSuite = () => suite('rent.html: joining a membership', async (t) => {
     const r = rig();
     r.ctx.__timers(true);
     r.ctx.membershipAvail = { ok: true, phase: 'founding', matinee: 'open', double_feature: 'open',
-      tiers: { matinee: { price_cents: 800, slots: 3, free_slots: 1, discount_pct: 10 },
-               double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_pct: 20 } } };
+      tiers: { matinee: { price_cents: 800, slots: 3, free_slots: 1, discount_cents: 50 },
+               double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_cents: 100 } } };
     let sent = null;
     r.ctx.fetchWithTimeout = (url, o) => { sent = { url, body: JSON.parse(o.body) }; return Promise.resolve({ json: () => Promise.resolve(reply) }); };
     r.ctx.refreshAfterRent = async () => {};
