@@ -47,7 +47,13 @@ function ctxWith(o) {
     'Membership Holds': (o.holds || []).map((h) => Object.assign({}, h)),
   });
   const settings = Object.assign({ owner_alerts: 'on' }, o.settings);
-  ctx.getSettingValue = (k) => (k in settings ? String(settings[k]) : '');
+  if (o.realSettings) {
+    // The backend's own getSettingValue, reading a real Settings tab, so a
+    // suite can count how many times the tab is read.
+    ctx.__store.Settings = Object.keys(settings).map((k) => ({ key: k, value: String(settings[k]) }));
+  } else {
+    ctx.getSettingValue = (k) => (k in settings ? String(settings[k]) : '');
+  }
   ctx.getActiveRentalPromo_ = () => o.promo || null;
   ctx.todayLocal_ = () => o.today || TODAY;
   if (o.noHoldsTab) delete ctx.__store['Membership Holds'];
@@ -412,6 +418,11 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     t.eq('paying again clears it', [cust(ctx).tier_status, cust(ctx).past_due_since], ['active', '']);
     upd(ctx, 'paused', { paused_until: '2027-02-01', event_created: 103 });
     t.eq('a pause records its end', [cust(ctx).tier_status, cust(ctx).paused_until], ['paused', '2027-02-01']);
+    // Stripe's pause has no resume date in its API, so the event can arrive without one.
+    const noDate = ctxWith({ cust: MATINEE });
+    const res0 = upd(noDate, 'paused', { event_created: 200 });
+    t.eq('a pause with no paused_until is still recorded, date left blank', [res0.ok, cust(noDate).tier_status, cust(noDate).paused_until], [true, 'paused', '']);
+    t.eq('  ...and the member keeps their spot but loses benefits', [noDate.memberState_(cust(noDate)).benefits, noDate.rentalLimitFor_(cust(noDate))], [false, 2]);
     const res = upd(ctx, 'active', { event_created: 50 });
     t.eq('an older event arriving late is ignored', [res.ignored, cust(ctx).tier_status], ['stale_event', 'paused']);
   });
@@ -515,6 +526,27 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     const res = activate(ctx, hold(ctx, 'supporting_cast').hold_id);
     t.eq('joining in December is never a founding membership', [res.founding, cust(ctx).founding, cust(ctx).tier], [false, 'FALSE', 'supporting_cast']);
     t.ok('  ...and the owner alert does not say founding', !ctx.__log.mails.some((m) => /founding/.test(m.body || m.text || '')));
+  });
+
+  // --- speed: membership_hold timed out Netlify at 10s (2026-12-01) ----------
+  block(() => {
+    const ctx = holdCtx([], { realSettings: true, settings: { price_matinee_founding_cents: '850', sales_tax_rate: '7' } });
+    const h = hold(ctx);
+    t.eq('membership_hold reads Settings once, not once per key', ctx.__log.reads.Settings, 1);
+    t.eq('  ...and still honours the values it read', [h.amount_cents, h.tax_pct], [850, 7]);
+    t.eq('  ...reads Customers once', ctx.__log.reads.Customers, 1);
+    t.eq('  ...and reads it inside the lock, where the spot count must happen', ctx.__log.readsWhileUnlocked.Customers || 0, 0);
+  });
+  block(() => {
+    const ctx = holdCtx([], { realSettings: true, settings: { owner_alerts: 'on' } });
+    t.eq('a missing key still reads as null', ctx.getSettingValue('no_such_key'), null);
+    ctx.__store.Settings.push({ key: 'owner_alerts', value: 'off' });
+    t.eq('  ...and the first row wins for a duplicated key, as before', ctx.getSettingValue('owner_alerts'), 'on');
+    ctx.__store.Settings[0].value = 'changed';
+    t.eq('  ...within one request the cached value is reused', ctx.getSettingValue('owner_alerts'), 'on');
+    try { ctx.setSettingValue_('last_sweep_at', 'x'); } catch (e) { /* the sandbox sheet has no setValue; only the cache matters here */ }
+    t.eq('  ...but a Settings write clears the cache', ctx.settingsCache_, null);
+    t.eq('  ...so the next read sees the sheet as it is now', ctx.getSettingValue('owner_alerts'), 'changed');
   });
 
   // --- lookup (portal and the pause check) -------------------------------------------

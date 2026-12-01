@@ -177,7 +177,7 @@ module.exports = () => suite('rent.html: memberships', (t) => {
     t.ok('a member sees their tier and founding status', /Matinee/.test(c) && /Founding member/.test(c));
     t.ok('  ...what it includes', /3 discs at a time · 1 free rental out at once, kept up to 30 days · \$0\.50 off every other rental/.test(c));
     t.ok('  ...and MANAGE MEMBERSHIP', /MANAGE MEMBERSHIP/.test(c));
-    t.ok('  ...and no Pause button (not wired yet)', !/PAUSE/i.test(c));
+    t.ok('  ...and the Pause option (or what unlocks it)', /PAUSE MEMBERSHIP|once your discs are returned/.test(c));
     t.ok('  ...and no Join button', !/JOIN/.test(c));
   });
   block(() => {
@@ -262,47 +262,85 @@ const joinSuite = () => suite('rent.html: joining a membership', async (t) => {
   } catch (e) { t.ok('join case threw unexpectedly: ' + e.message, false); }
 });
 
-// The tester switch: &memberships=test shows Join and points ONLY the
-// membership calls at onboarding's test-mode branch deploy.
-const testerSuite = () => suite('rent.html: membership tester switch', async (t) => {
+// The tester switch was removed on 2026-12-01 once onboarding went live:
+// &memberships=test must do nothing, and every membership call goes to
+// production.
+const testerSuite = () => suite('rent.html: membership calls go to production', async (t) => {
   try {
-    const BRANCH = 'https://claude-sfd-onboarding-repo-sz0ct9--scifidojo-onboarding.netlify.app/.netlify/functions';
     const plain = loadPage(RENT, '?token=cus_x').ctx;
-    t.eq('without the switch, sign-ups stay closed', [plain.MEMBERSHIPS_OPEN, plain.MEMBERSHIPS_TEST_MODE], [false, false]);
-    t.ok('  ...and membership calls go to production', plain.MEMBERSHIP_CHECKOUT_FN.indexOf(BRANCH) === -1 && /\/membership-checkout$/.test(plain.MEMBERSHIP_CHECKOUT_FN));
-    t.eq('memberships=1 is not the switch', loadPage(RENT, '?token=cus_x&memberships=1').ctx.MEMBERSHIPS_TEST_MODE, false);
-
-    const page = loadPage(RENT, '?token=cus_x&memberships=test');
-    const ctx = page.ctx;
-    t.eq('memberships=test turns on test mode', ctx.MEMBERSHIPS_TEST_MODE, true);
-    t.eq('  ...checkout goes to the test-mode branch deploy', ctx.MEMBERSHIP_CHECKOUT_FN, BRANCH + '/membership-checkout');
-    t.eq('  ...and so does the portal', ctx.MEMBERSHIP_PORTAL_FN, BRANCH + '/membership-portal');
-    t.ok('  ...rentals are unchanged', ctx.RENTAL_FN_BASE.indexOf('claude-sfd-onboarding-repo') === -1);
-    t.eq('  ...and the real switch is still off', ctx.MEMBERSHIPS_OPEN, false);
+    const test = loadPage(RENT, '?token=cus_x&memberships=test');
+    const ctx = test.ctx;
+    t.ok('the tester switch is gone', typeof ctx.MEMBERSHIPS_TEST_MODE === 'undefined' && typeof ctx.testModeNote_ === 'undefined');
+    t.eq('  ...&memberships=test leaves the URLs alone', [ctx.MEMBERSHIP_CHECKOUT_FN, ctx.MEMBERSHIP_PORTAL_FN], [plain.MEMBERSHIP_CHECKOUT_FN, plain.MEMBERSHIP_PORTAL_FN]);
+    t.eq('  ...which are the production functions', [ctx.MEMBERSHIP_CHECKOUT_FN, ctx.MEMBERSHIP_PORTAL_FN],
+      [ctx.RENTAL_FN_BASE + '/membership-checkout', ctx.RENTAL_FN_BASE + '/membership-portal']);
+    t.ok('  ...and no branch deploy is named anywhere in the page', !/claude-sfd-onboarding-repo/.test(require('fs').readFileSync(RENT, 'utf8')));
 
     ctx.token = 'cus_x';
     ctx.member = { customer_id: 'CUS-0001', comp: false, active: true, rentals: [], membership: { tier: 'none' } };
-    ctx.membershipAvail = { ok: true, phase: 'founding', supporting_cast: 'open', matinee: 'open', double_feature: 'open',
-      tiers: { supporting_cast: { price_cents: 400, slots: 3, free_slots: 0, discount_cents: 50, founding_price: false },
-               matinee: { price_cents: 800, slots: 3, free_slots: 1, discount_cents: 50, founding_price: true },
-               double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_cents: 100, founding_price: true } } };
     ctx.renderMembershipCard();
-    const c = text(page.els.membershipBody.innerHTML);
-    t.ok('  ...the Join options show for the tester', page.els.membershipCard.style.display === '' && /JOIN ADMIT ONE/.test(c));
-    t.ok('  ...marked TEST MODE', /TEST MODE/.test(c));
-    t.ok('the TEST MODE note never shows without the switch', !/TEST MODE/.test(plain.testModeNote_()));
+    t.eq('&memberships=test no longer opens Join while sign-ups are off', test.els.membershipCard.style.display, 'none');
 
-    let called = null;
+    // Both membership calls wait at least 30s, not the shared 20s.
     ctx.__timers(true);
     ctx.reportClientError = () => {}; ctx.appBusy = () => {};
-    ctx.fetchWithTimeout = (url) => { called = url; return Promise.resolve({ json: () => Promise.resolve({ ok: true, url: 'https://checkout.stripe.com/t' }) }); };
+    let waits = [];
+    ctx.fetchWithTimeout = (url, o, ms) => { waits.push([url, ms]); return Promise.resolve({ json: () => Promise.resolve({ ok: true, url: 'https://x' }) }); };
     await ctx.goJoinMembership({ dataset: { tier: 'matinee' }, textContent: 'JOIN MATINEE', disabled: false });
-    t.eq('  ...and JOIN really calls the branch deploy', called, BRANCH + '/membership-checkout');
-  } catch (e) { t.ok('tester case threw unexpectedly: ' + e.message, false); }
+    await ctx.goMembershipPortal({ textContent: 'MANAGE MEMBERSHIP', setAttribute() {}, removeAttribute() {} });
+    t.ok('membership checkout and portal each wait at least 30s, at production',
+      waits.length === 2 && waits.every((w) => w[1] >= 30000) &&
+      waits[0][0] === ctx.MEMBERSHIP_CHECKOUT_FN && waits[1][0] === ctx.MEMBERSHIP_PORTAL_FN);
+  } catch (e) { t.ok('production case threw unexpectedly: ' + e.message, false); }
+});
+
+// Pause: shown only to an active member with nothing out.
+const pauseSuite = () => suite('rent.html: pause membership', async (t) => {
+  try {
+    const cardFor = (search, m, over) => {
+      const page = loadPage(RENT, search);
+      const ctx = page.ctx;
+      ctx.token = 'cus_x';
+      ctx.member = Object.assign({ customer_id: 'CUS-0001', comp: false, active: true, rentals: [], return_pending: [],
+        membership: Object.assign({}, MATINEE, m) }, over);
+      ctx.reportClientError = () => {}; ctx.appBusy = () => {};
+      ctx.renderMembershipCard();
+      return { page, ctx, c: text(page.els.membershipBody.innerHTML) };
+    };
+    const on = cardFor('?token=cus_x');
+    t.ok('an active member with nothing out sees PAUSE MEMBERSHIP', /PAUSE MEMBERSHIP/.test(on.c));
+    t.ok('  ...with the 1 to 3 months note, starting when the paid month ends', /Pause for 1, 2 or 3 months, starting when your paid month ends\. Your spot is kept\./.test(on.c));
+    const out = cardFor('?token=cus_x', {}, { rentals: [{ rental_id: 'R1', slot_type: 'free' }] });
+    t.ok('a disc out: no button, but says what unlocks it', !/PAUSE MEMBERSHIP/.test(out.c) && /once your discs are returned/.test(out.c));
+    const bin = cardFor('?token=cus_x', {}, { return_pending: [{ rental_id: 'R2' }] });
+    t.ok('  ...a disc in the return bin counts as out too', !/PAUSE MEMBERSHIP/.test(bin.c));
+    const paused = cardFor('?token=cus_x', { tier_status: 'paused', benefits: false });
+    t.ok('a paused member gets no Pause button', !/PAUSE MEMBERSHIP/.test(paused.c));
+
+    const run = async (reply) => {
+      const r = cardFor('?token=cus_x');
+      r.ctx.__timers(true);
+      let sent = null;
+      r.ctx.fetchWithTimeout = (url, o, ms) => { sent = { url, body: JSON.parse(o.body), ms }; return Promise.resolve({ json: () => Promise.resolve(reply) }); };
+      const el = { textContent: 'PAUSE MEMBERSHIP', setAttribute() {}, removeAttribute() {} };
+      await r.ctx.goPauseMembership(el);
+      return { r, sent, el };
+    };
+    const ok = await run({ ok: true, url: 'https://billing.stripe.com/p' });
+    t.eq('PAUSE posts the token with intent pause to the portal function',
+      [ok.sent.url, ok.sent.body], [ok.r.ctx.MEMBERSHIP_PORTAL_FN, { token: 'cus_x', intent: 'pause' }]);
+    t.ok('  ...waits at least 30s', ok.sent.ms >= 30000);
+    t.eq('  ...and opens the Stripe pause page', ok.r.ctx.window.location.href, 'https://billing.stripe.com/p');
+    const no = await run({ ok: false, code: 'cannot_pause', error: 'Discs out' });
+    t.ok('cannot_pause gets our wording, not an error', /You can pause once every disc you have out is returned/.test(text(no.r.page.els.membershipAlert.innerHTML)));
+    t.eq('  ...and gives the button back', no.el.textContent, 'PAUSE MEMBERSHIP');
+    const bad = await run({ ok: false, error: 'Stripe is down' });
+    t.ok('any other failure says nothing has changed', /Could not open the pause page\. Nothing has changed\. Stripe is down/.test(text(bad.r.page.els.membershipAlert.innerHTML)));
+  } catch (e) { t.ok('pause case threw unexpectedly: ' + e.message, false); }
 });
 
 const sync = module.exports;
 module.exports = async () => {
-  const a = sync(); const b = await joinSuite(); const c = await testerSuite();
-  return { pass: a.pass + b.pass + c.pass, failures: a.failures.concat(b.failures, c.failures) };
+  const a = sync(); const b = await joinSuite(); const c = await testerSuite(); const d = await pauseSuite();
+  return { pass: a.pass + b.pass + c.pass + d.pass, failures: a.failures.concat(b.failures, c.failures, d.failures) };
 };

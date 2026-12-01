@@ -11313,22 +11313,21 @@ var TIER_NAMES = { supporting_cast: 'Admit One', matinee: 'Matinee', double_feat
 // member's own card (tier, MANAGE) shows regardless, and while this is
 // off nobody can become one. Flip to true to open sign-ups.
 var MEMBERSHIPS_OPEN = false;
-// Tester switch (2026-12-01): adding &memberships=test to an account link
-// shows the Join options on that page load only, and sends the two
-// membership calls (checkout and portal) to onboarding's branch deploy,
-// which runs Stripe in TEST mode. Production functions use the LIVE key,
-// so a plain switch would reach live Stripe. Rentals are untouched: they
-// still go to RENTAL_FN_BASE. Note the backend is shared, so a test join
-// marks that account a member in the live sheet; test with a test account
-// and clear its tier afterwards.
-var MEMBERSHIP_TEST_FN_BASE = 'https://claude-sfd-onboarding-repo-sz0ct9--scifidojo-onboarding.netlify.app/.netlify/functions';
-var MEMBERSHIPS_TEST_MODE = (function() {
-  try { return new URLSearchParams(window.location.search).get('memberships') === 'test'; }
-  catch (e) { return false; }
-})();
-var MEMBERSHIP_FN_BASE     = MEMBERSHIPS_TEST_MODE ? MEMBERSHIP_TEST_FN_BASE : RENTAL_FN_BASE;
+var MEMBERSHIP_FN_BASE     = RENTAL_FN_BASE;
 var MEMBERSHIP_CHECKOUT_FN = MEMBERSHIP_FN_BASE + '/membership-checkout';
 var MEMBERSHIP_PORTAL_FN   = MEMBERSHIP_FN_BASE + '/membership-portal';
+// Both membership calls make Netlify wait on the backend (the spot hold,
+// up to 20s on onboarding's side) and then on Stripe, so the shared 20s
+// FETCH_TIMEOUT_MS is too short for them (a test join timed out at 10s
+// on 2026-12-01). Nothing is charged before the Stripe page opens, so a
+// longer wait costs nothing but patience.
+var MEMBERSHIP_TIMEOUT_MS  = 35000;
+// Pause (2026-12-01): the PAUSE MEMBERSHIP button posts to membership-portal
+// with intent:'pause', and onboarding opens Stripe's pause flow (1, 2 or 3
+// months) only when the backend's membership_lookup.can_pause is true (an
+// active member with no disc out). The pause starts when the paid month
+// ends; until then the membership works as usual, and a disc rented in
+// that gap keeps the terms it was rented under (decision 2026-12-01).
 function membership_() { return (member && member.membership) || { tier: 'none' }; }
 function tierName_(t) { return TIER_NAMES[t] || ''; }
 // A member whose benefits are live: active, or past_due inside its grace.
@@ -11538,13 +11537,6 @@ function keepDaysFrom_() {
   return (membershipAvail && membershipAvail.keep_days > 0) ? membershipAvail.keep_days : keepDays_();
 }
 
-// Visible only to a tester, so nobody mistakes a test checkout for a real one.
-function testModeNote_() {
-  return MEMBERSHIPS_TEST_MODE
-    ? '<div class="acct-row-sub" style="padding:0 0 10px;color:var(--warning);">TEST MODE: memberships use Stripe test payments.</div>'
-    : '';
-}
-
 function renderMembershipCard() {
   var card = document.getElementById('membershipCard');
   var body = document.getElementById('membershipBody');
@@ -11569,14 +11561,25 @@ function renderMembershipCard() {
     if (m.tier_status === 'paused') {
       html += '<div class="acct-row-sub" style="padding:8px 0 0;">While paused, rentals are priced like a free account.</div>';
     }
-    html += '<a class="mgmt-btn mgmt-change" style="width:100%;margin:12px 0 0;" href="javascript:void(0)" role="button" onclick="goMembershipPortal(this)">MANAGE MEMBERSHIP</a>' +
-      '<div id="membershipAlert"></div>';
-    body.innerHTML = testModeNote_() + html;
+    html += '<a class="mgmt-btn mgmt-change" style="width:100%;margin:12px 0 0;" href="javascript:void(0)" role="button" onclick="goMembershipPortal(this)">MANAGE MEMBERSHIP</a>';
+    // Pause: only for an active member. With a disc out the backend would
+    // refuse anyway, so say what unlocks it instead of offering a button
+    // that cannot work. "Out" means active or in the return bin; a kept
+    // disc never blocks a pause.
+    if (m.tier_status === 'active') {
+      var discsOut = ((member.rentals || []).length) + ((member.return_pending || []).length);
+      html += discsOut === 0
+        ? '<a class="mgmt-btn mgmt-cancel" style="width:100%;margin:12px 0 0;" href="javascript:void(0)" role="button" onclick="goPauseMembership(this)">PAUSE MEMBERSHIP</a>' +
+          '<div class="acct-row-sub" style="padding:6px 0 0;">Pause for 1, 2 or 3 months, starting when your paid month ends. Your spot is kept.</div>'
+        : '<div class="acct-row-sub" style="padding:10px 0 0;">You can pause for 1 to 3 months once your discs are returned.</div>';
+    }
+    html += '<div id="membershipAlert"></div>';
+    body.innerHTML = html;
     return;
   }
 
   // Free account, or a member whose membership ended: the Join options.
-  if (!MEMBERSHIPS_OPEN && !MEMBERSHIPS_TEST_MODE) { card.style.display = 'none'; return; }
+  if (!MEMBERSHIPS_OPEN) { card.style.display = 'none'; return; }
   if (!member.active) {
     body.innerHTML = '<div class="acct-row-sub">Memberships open up once your account is active again.</div>';
     return;
@@ -11592,7 +11595,7 @@ function renderMembershipCard() {
   var intro = m.tier_status === 'ended'
     ? 'Your membership has ended. You can join again any time.'
     : 'More discs out at once and a member price on every rental. Matinee and Double Feature add free rentals.';
-  var html2 = testModeNote_() + '<div class="acct-row-sub" style="padding:0 0 10px;">' + intro + '</div>';
+  var html2 = '<div class="acct-row-sub" style="padding:0 0 10px;">' + intro + '</div>';
   ['supporting_cast', 'matinee', 'double_feature'].forEach(function(t) {
     var info = (a.tiers || {})[t];
     if (!info) return;
@@ -11626,7 +11629,7 @@ async function goJoinMembership(el) {
     var res  = await fetchWithTimeout(MEMBERSHIP_CHECKOUT_FN, {
       method: 'POST',
       body: JSON.stringify({ token: token, tier: tier }),
-    });
+    }, MEMBERSHIP_TIMEOUT_MS);
     var data = null;
     try { data = await res.json(); } catch (pe) { data = null; }
     if (!data) throw new Error('The membership service did not answer. Please try again.');
@@ -11667,7 +11670,7 @@ async function goMembershipPortal(el) {
     var res  = await fetchWithTimeout(MEMBERSHIP_PORTAL_FN, {
       method: 'POST',
       body: JSON.stringify({ token: token }),
-    });
+    }, MEMBERSHIP_TIMEOUT_MS);
     var data = await res.json();
     if (!data.ok || !data.url) throw new Error(data.error || 'Could not open membership settings.');
     if (el) el.textContent = 'REDIRECTING...';
@@ -11680,6 +11683,44 @@ async function goMembershipPortal(el) {
       el.removeAttribute('aria-disabled');
       setTimeout(function() { if (el.textContent === 'COULD NOT OPEN - TAP TO RETRY') el.textContent = orig; }, 5000);
     }
+  }
+}
+
+// Pause opens Stripe's own pause flow through the portal function.
+// cannot_pause is a normal answer (a disc went out since the card was
+// drawn, or the status changed), so it gets our wording, not an error.
+async function goPauseMembership(el) {
+  var alertEl = document.getElementById('membershipAlert');
+  if (alertEl) alertEl.innerHTML = '';
+  var orig = el ? el.textContent : '';
+  if (el) { el.textContent = 'OPENING...'; el.setAttribute('aria-disabled', 'true'); }
+  appBusy(true);
+  try {
+    var res  = await fetchWithTimeout(MEMBERSHIP_PORTAL_FN, {
+      method: 'POST',
+      body: JSON.stringify({ token: token, intent: 'pause' }),
+    }, MEMBERSHIP_TIMEOUT_MS);
+    var data = null;
+    try { data = await res.json(); } catch (pe) { data = null; }
+    if (data && data.ok && data.url) {
+      if (el) el.textContent = 'REDIRECTING...';
+      window.location.href = data.url;
+      return;
+    }
+    appBusy(false);
+    if (el) { el.textContent = orig; el.removeAttribute('aria-disabled'); }
+    var a = document.getElementById('membershipAlert');
+    if (data && data.code === 'cannot_pause') {
+      if (a) a.innerHTML = banner('warn', '&#9888;', 'You can pause once every disc you have out is returned.');
+      return;
+    }
+    throw new Error((data && data.error) || 'Could not open the pause page.');
+  } catch (e) {
+    reportClientError('goPauseMembership', e, '');
+    appBusy(false);
+    if (el) { el.textContent = orig; el.removeAttribute('aria-disabled'); }
+    var a2 = document.getElementById('membershipAlert');
+    if (a2) a2.innerHTML = banner('err', '&#9888;', 'Could not open the pause page. Nothing has changed. ' + esc(e.message || ''));
   }
 }
 
