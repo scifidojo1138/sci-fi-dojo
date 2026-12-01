@@ -11308,11 +11308,9 @@ function promoPriceHtml(nowCents, wasCents) {
 // The one place tier display names live. supporting_cast is shown as
 // "Admit One" (renamed 2026-12-01); the key itself never changes.
 var TIER_NAMES = { supporting_cast: 'Admit One', matinee: 'Matinee', double_feature: 'Double Feature' };
-// Off until onboarding's membership-checkout / membership-portal functions
-// and backend 2026.12.01 are both deployed. Gates only the Join offer: a
-// member's own card (tier, MANAGE) shows regardless, and while this is
-// off nobody can become one. Flip to true to open sign-ups.
-var MEMBERSHIPS_OPEN = false;
+// Sign-ups opened 2026-12-01. Gates only the Join offer: a member's own
+// card (tier, MANAGE) shows regardless. Set to false to close sign-ups.
+var MEMBERSHIPS_OPEN = true;
 var MEMBERSHIP_FN_BASE     = RENTAL_FN_BASE;
 var MEMBERSHIP_CHECKOUT_FN = MEMBERSHIP_FN_BASE + '/membership-checkout';
 var MEMBERSHIP_PORTAL_FN   = MEMBERSHIP_FN_BASE + '/membership-portal';
