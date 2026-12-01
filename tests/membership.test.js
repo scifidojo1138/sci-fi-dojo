@@ -471,7 +471,7 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     t.eq('the price comes from Settings when set', priced.amount_cents, 850);
   });
 
-  // --- Supporting Cast: $3, Matinee's slots and discount, no free rental -----
+  // --- Admit One (key supporting_cast): $4, Matinee's slots and discount, no free rental -----
   const SUPPORT = { tier: 'supporting_cast', tier_status: 'active', founding: 'FALSE', stripe_subscription_id: 'sub_1' };
   block(() => {
     const ctx = ctxWith({ cust: SUPPORT });
@@ -482,6 +482,8 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     t.eq('  ...and the rental is stamped with the tier', lastRental(ctx).tier_at_checkout, 'supporting_cast');
     t.eq('a tier written as words still reads', ctxWith({ cust: Object.assign({}, SUPPORT, { tier: 'Supporting Cast' }) }).rentalLimitFor_(
       { tier: 'Supporting Cast', tier_status: 'active' }), 3);
+    t.eq('  ...and so does its display name, Admit One', ctx.normTier_('Admit One'), 'supporting_cast');
+    t.eq('  ...but an unknown word is still no tier', ctx.normTier_('Admit Two'), '');
   });
   block(() => {
     const ctx = ctxWith({ cust: SUPPORT, rentals: [] , settings: {} });
@@ -494,7 +496,7 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     const ctx = holdCtx(many);
     const h = hold(ctx, 'supporting_cast');
     t.eq('uncapped: 200 members and it is still open', h.ok, true);
-    t.eq('  ...one Stripe price whatever the date', [h.price_key, h.amount_cents], ['supporting_cast', 300]);
+    t.eq('  ...one Stripe price whatever the date', [h.price_key, h.amount_cents], ['supporting_cast', 400]);
     t.eq('  ...after the founding date too', hold(holdCtx([], { today: '2027-01-02' }), 'supporting_cast').price_key, 'supporting_cast');
     t.eq('  ...availability says open', ctx.getMembershipAvailability().supporting_cast, 'open');
     const capped = holdCtx([member(1, { tier: 'supporting_cast', founding: 'FALSE' })], { settings: { cap_supporting: '1' } });
@@ -526,7 +528,7 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     t.eq('open/closed per tier, never counts', [res.ok, res.phase, res.matinee, res.double_feature], [true, 'founding', 'open', 'closed']);
     t.ok('  ...no seat counts anywhere in the reply', !/taken|seats|remaining|"count"|cap_/.test(JSON.stringify(res)));
     t.eq('  ...with what each tier includes, from Settings', res.tiers,
-      { supporting_cast: { price_cents: 300, slots: 3, free_slots: 0, discount_cents: 50, founding_price: false },
+      { supporting_cast: { price_cents: 400, slots: 3, free_slots: 0, discount_cents: 50, founding_price: false },
         matinee: { price_cents: 800, slots: 3, free_slots: 1, discount_cents: 50, founding_price: true },
         double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_cents: 100, founding_price: true } });
     t.eq('  ...and the free-slot terms', [res.keep_days, res.weekly_cents], [30, 500]);

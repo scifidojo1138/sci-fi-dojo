@@ -115,10 +115,10 @@ module.exports = () => suite('rent.html: memberships', (t) => {
     const sc = { tier: 'supporting_cast', tier_status: 'active', benefits: true, founding: false, slots: 3,
       free_slots: 0, free_slots_used: 0, discount_cents: 50, keep_days: 30, weekly_cents: 500 };
     const r = rig(sc);
-    t.eq('Supporting Cast never predicts a free slot', r.ctx.nextSlot_(), 'paid');
+    t.eq('Admit One never predicts a free slot', r.ctx.nextSlot_(), 'paid');
     const c = confirm(r);
     t.eq('  ...$0.50 off from the first rental', r.ctx.rentSelection.base_cents, 250);
-    t.ok('  ...named as the Supporting Cast price', /Your Supporting Cast price: \$0\.50 off/.test(c));
+    t.ok('  ...named as the Admit One price', /Your Admit One price: \$0\.50 off/.test(c));
     t.ok('  ...and never "Included"', !/Included/.test(c));
     r.ctx.renderMembershipCard();
     const card = text(r.els.membershipBody.innerHTML);
@@ -188,17 +188,18 @@ module.exports = () => suite('rent.html: memberships', (t) => {
   block(() => {
     const r = rig();
     r.ctx.membershipAvail = { ok: true, phase: 'founding', supporting_cast: 'open', matinee: 'open', double_feature: 'closed', keep_days: 30, weekly_cents: 500,
-      tiers: { supporting_cast: { price_cents: 300, slots: 3, free_slots: 0, discount_cents: 50, founding_price: false },
+      tiers: { supporting_cast: { price_cents: 400, slots: 3, free_slots: 0, discount_cents: 50, founding_price: false },
                matinee: { price_cents: 800, slots: 3, free_slots: 1, discount_cents: 50, founding_price: true },
                double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_cents: 100, founding_price: true } } };
     r.ctx.renderMembershipCard();
     const c = text(r.els.membershipBody.innerHTML);
-    t.ok('Supporting Cast is offered first at $3', c.indexOf('Supporting Cast$3/month') !== -1 && c.indexOf('Supporting Cast$3') < c.indexOf('Matinee$8/month'));
-    t.ok('  ...with JOIN SUPPORTING CAST', /JOIN SUPPORTING CAST/.test(c));
-    const scLine = c.slice(c.indexOf('Supporting Cast$'), c.indexOf('JOIN SUPPORTING CAST'));
-    t.ok('  ...no founding label on it, and it says it supports the shop', !/founding/.test(scLine) && /supports Sci-Fi Dojo/.test(scLine));
+    t.ok('Admit One is offered first at $4', c.indexOf('Admit One$4/month') !== -1 && c.indexOf('Admit One$4') < c.indexOf('Matinee$8/month'));
+    t.ok('  ...with JOIN ADMIT ONE', /JOIN ADMIT ONE/.test(c));
+    t.ok('  ...and never the old name', !/Supporting Cast/i.test(c));
+    const scLine = c.slice(c.indexOf('Admit One$'), c.indexOf('JOIN ADMIT ONE'));
+    t.ok('  ...no founding label on it, and its tagline', !/founding/.test(scLine) && /Back the shop\. Your seat at every movie night\./.test(scLine));
     t.ok('a free account sees both tiers with their prices', /Matinee\$8\/month/.test(c) && /Double Feature\$14\/month/.test(c));
-    t.ok('  ...each labelled plus tax', /Supporting Cast\$3\/month plus tax/.test(c) && /Matinee\$8\/month plus tax/.test(c) && /Double Feature\$14\/month plus tax/.test(c));
+    t.ok('  ...each labelled plus tax', /Admit One\$4\/month plus tax/.test(c) && /Matinee\$8\/month plus tax/.test(c) && /Double Feature\$14\/month plus tax/.test(c));
     t.ok('  ...the founding label', /founding member price/.test(c));
     t.ok('  ...JOIN for an open tier', /JOIN MATINEE/.test(c));
     t.ok('  ...and "Full right now" for a closed one, with no button', /Full right now/.test(c) && !/JOIN DOUBLE FEATURE/.test(c));
