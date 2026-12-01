@@ -156,8 +156,12 @@ function makeSandbox(tabs) {
   })();
   ctx.Utilities = {
     getUuid: () => '11111111-1111-1111-1111-111111111111',
-    formatDate: (d, tz, fmt) =>
-      new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d),
+    // Only the formats the backend actually reads back in a test are
+    // modelled; anything else keeps the yyyy-MM-dd behaviour other suites
+    // rely on. 'EEEE, MMMM d' is the long date in member notices.
+    formatDate: (d, tz, fmt) => fmt === 'EEEE, MMMM d'
+      ? new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' }).format(d)
+      : new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d),
     sleep: () => {},
   };
   ctx.UrlFetchApp = { fetch: () => ({ getContentText: () => JSON.stringify({ ok: true }) }) };
