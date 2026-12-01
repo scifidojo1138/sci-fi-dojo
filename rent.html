@@ -11363,6 +11363,10 @@ function freeSlotFeeText_(r, capCents) {
 // start date is unknown, like dueDateStr.
 function rentalDueLabel_(r) {
   if (isFreeSlot_(r)) {
+    // The membership ended or lapsed: the 7-day return clock replaces the
+    // 30-day keep for a free rental still out.
+    var rd = memberReturnDeadline_();
+    if (rd && r.status !== 'return_pending') return 'Return by ' + fmtYmdShort_(rd);
     var k = dueDateStr(r.start_date, keepDays_());
     return k ? 'Keep until ' + k : '';
   }
@@ -11505,6 +11509,27 @@ async function loadMembershipAvailability() {
       document.getElementById('screen-account').classList.contains('active')) renderMembershipCard();
 }
 
+// Last day to return free rentals once the 7-day clock has started
+// (membership ended, or a failed payment's grace ran out), else ''.
+function memberReturnDeadline_() {
+  var m = membership_();
+  return (m && m.return_deadline && !m.benefits) ? String(m.return_deadline) : '';
+}
+function freeRentalsOut_() {
+  return ((member && member.rentals) || []).filter(isFreeSlot_).length;
+}
+// The notice on the Membership card while the clock runs and a free
+// rental is still out. Plain terms, no countdown theatrics.
+function returnNoticeHtml_() {
+  var rd = memberReturnDeadline_();
+  var n = freeRentalsOut_();
+  if (!rd || !n) return '';
+  return '<div class="acct-row-sub" style="padding:0 0 10px;color:var(--warning);">' +
+    'Please return your included free rental' + (n > 1 ? 's' : '') + ' by ' + esc(fmtYmd_(rd)) + '. ' +
+    'After that, each one still out is charged its maximum charge, less anything already paid, and is yours to keep.' +
+    '</div>';
+}
+
 function membershipStatusLine_(m) {
   if (m.tier_status === 'active') return ['Active', 'success'];
   if (m.tier_status === 'past_due') return [m.benefits ? 'Payment due' : 'On hold: payment due', 'danger'];
@@ -11516,6 +11541,11 @@ function membershipStatusLine_(m) {
 // "2026-12-31" -> "Dec 31, 2026", read as a local calendar day. Never
 // new Date('YYYY-MM-DD'), which parses as UTC midnight and lands a day
 // early here.
+function fmtYmdShort_(ymd) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
+  if (!m) return '';
+  return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
 function fmtYmd_(ymd) {
   var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
   if (!m) return '';
@@ -11572,18 +11602,22 @@ function renderMembershipCard() {
         : '<div class="acct-row-sub" style="padding:10px 0 0;">You can pause for 1 to 3 months once your discs are returned.</div>';
     }
     html += '<div id="membershipAlert"></div>';
-    body.innerHTML = html;
+    body.innerHTML = returnNoticeHtml_() + html;
     return;
   }
 
   // Free account, or a member whose membership ended: the Join options.
-  if (!MEMBERSHIPS_OPEN) { card.style.display = 'none'; return; }
+  // An ended member still owes the return notice, even with sign-ups shut.
+  if (!MEMBERSHIPS_OPEN) {
+    if (returnNoticeHtml_()) { body.innerHTML = returnNoticeHtml_(); return; }
+    card.style.display = 'none'; return;
+  }
   if (!member.active) {
-    body.innerHTML = '<div class="acct-row-sub">Memberships open up once your account is active again.</div>';
+    body.innerHTML = returnNoticeHtml_() + '<div class="acct-row-sub">Memberships open up once your account is active again.</div>';
     return;
   }
   if (!membershipAvail) {
-    body.innerHTML = '<div class="acct-row-sub">' + (membershipAvailFailed
+    body.innerHTML = returnNoticeHtml_() + '<div class="acct-row-sub">' + (membershipAvailFailed
       ? 'Membership details could not load. <a href="javascript:void(0)" onclick="loadMembershipAvailability()" style="color:inherit;">Tap to retry</a>.'
       : 'Loading membership details...') + '</div>';
     if (!membershipAvailFailed) loadMembershipAvailability();
@@ -11593,7 +11627,7 @@ function renderMembershipCard() {
   var intro = m.tier_status === 'ended'
     ? 'Your membership has ended. You can join again any time.'
     : 'More discs out at once and a member price on every rental. Matinee and Double Feature add free rentals.';
-  var html2 = '<div class="acct-row-sub" style="padding:0 0 10px;">' + intro + '</div>';
+  var html2 = returnNoticeHtml_() + '<div class="acct-row-sub" style="padding:0 0 10px;">' + intro + '</div>';
   ['supporting_cast', 'matinee', 'double_feature'].forEach(function(t) {
     var info = (a.tiers || {})[t];
     if (!info) return;

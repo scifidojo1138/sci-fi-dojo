@@ -229,6 +229,43 @@ module.exports = () => suite('rent.html: memberships', (t) => {
     const chunk = src.slice(start, end) + src.slice(src.indexOf('// MEMBERSHIPS (Phase 1'), src.indexOf('function rentalDueLabel_'));
     t.ok('the membership code has no em or en dashes', !/[–—]|&mdash;|&ndash;/.test(chunk));
   });
+
+  // --- the 7-day return clock ------------------------------------------------
+  block(() => {
+    const ENDED = Object.assign({}, MATINEE, { tier_status: 'ended', benefits: false, return_deadline: '2026-12-08' });
+    const r = rig(ENDED, { rentals: [freeRental()] });
+    r.ctx.renderMembershipCard();
+    const c = text(r.els.membershipBody.innerHTML);
+    t.ok('an ended member with a free rental out is told the return date', /return your included free rental by Dec 8, 2026/i.test(c));
+    t.ok('  ...and what happens after it, in plain terms', /charged its maximum charge, less anything already paid, and is yours to keep/.test(c));
+    t.ok('  ...never "replacement cost" or "late fee"', !/replacement cost|late fee/i.test(c));
+    t.eq('  ...the rental reads Return by, not Keep until', r.ctx.rentalDueLabel_(freeRental()), 'Return by Dec 8');
+    const two = rig(ENDED, { rentals: [freeRental('R1'), freeRental('R2')] });
+    two.ctx.renderMembershipCard();
+    t.ok('  ...two out says rentals', /free rentals by/.test(text(two.els.membershipBody.innerHTML)));
+
+    const none = rig(ENDED, { rentals: [] });
+    none.ctx.renderMembershipCard();
+    t.ok('nothing out: no notice', !/return your/i.test(text(none.els.membershipBody.innerHTML)));
+    const paidOnly = rig(ENDED, { rentals: [Object.assign(freeRental(), { slot_type: 'paid' })] });
+    paidOnly.ctx.renderMembershipCard();
+    t.ok('only a paid rental out: no notice (free rentals only)', !/return your/i.test(text(paidOnly.els.membershipBody.innerHTML)));
+
+    const grace = rig(Object.assign({}, MATINEE, { tier_status: 'past_due', benefits: true, return_deadline: '2026-12-08' }), { rentals: [freeRental()] });
+    t.eq('inside the payment grace a free rental still reads Keep until', /^Keep until/.test(grace.ctx.rentalDueLabel_(freeRental())), true);
+    const lapsed = rig(Object.assign({}, MATINEE, { tier_status: 'past_due', benefits: false, return_deadline: '2026-12-11' }), { rentals: [freeRental()] });
+    lapsed.ctx.renderMembershipCard();
+    t.ok('past the grace the member card shows the notice', /by Dec 11, 2026/.test(text(lapsed.els.membershipBody.innerHTML)));
+
+    const shut = rig(ENDED, { rentals: [freeRental()] });
+    shut.ctx.MEMBERSHIPS_OPEN = false;
+    shut.ctx.renderMembershipCard();
+    t.ok('the notice shows even with sign-ups closed', shut.els.membershipCard.style.display !== 'none' && /by Dec 8, 2026/.test(text(shut.els.membershipBody.innerHTML)));
+    const paused = rig(ENDED, { active: false, rentals: [freeRental()] });
+    paused.ctx.renderMembershipCard();
+    t.ok('  ...and on an account that is not active', /by Dec 8, 2026/.test(text(paused.els.membershipBody.innerHTML)));
+    t.eq('an active member never sees a deadline', rig(Object.assign({}, MATINEE, { return_deadline: '2026-12-08' })).ctx.memberReturnDeadline_(), '');
+  });
 });
 
 // Async: the Join button's answers.
