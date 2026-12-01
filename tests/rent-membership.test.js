@@ -213,7 +213,7 @@ module.exports = () => suite('rent.html: memberships', (t) => {
     m.ctx.MEMBERSHIPS_OPEN = false;
     m.ctx.renderMembershipCard();
     t.ok('  ...but a member still sees theirs, with MANAGE', m.els.membershipCard.style.display === '' && /MANAGE MEMBERSHIP/.test(m.els.membershipBody.innerHTML));
-    t.eq('the switch ships off', loadPage(RENT, '?token=cus_x').ctx.MEMBERSHIPS_OPEN, false);
+    t.eq('sign-ups ship open (2026-12-01)', loadPage(RENT, '?token=cus_x').ctx.MEMBERSHIPS_OPEN, true);
   });
   block(() => {
     const r = rig(MATINEE, { comp: true });
@@ -279,7 +279,7 @@ const testerSuite = () => suite('rent.html: membership calls go to production', 
     ctx.token = 'cus_x';
     ctx.member = { customer_id: 'CUS-0001', comp: false, active: true, rentals: [], membership: { tier: 'none' } };
     ctx.renderMembershipCard();
-    t.eq('&memberships=test no longer opens Join while sign-ups are off', test.els.membershipCard.style.display, 'none');
+    t.ok('&memberships=test changes nothing: the card shows the normal Join options', !/TEST MODE/.test(test.els.membershipBody.innerHTML || ''));
 
     // Both membership calls wait at least 30s, not the shared 20s.
     ctx.__timers(true);
