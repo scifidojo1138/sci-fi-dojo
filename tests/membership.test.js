@@ -494,7 +494,7 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
   const SUPPORT = { tier: 'supporting_cast', tier_status: 'active', founding: 'FALSE', stripe_subscription_id: 'sub_1' };
   block(() => {
     const ctx = ctxWith({ cust: SUPPORT });
-    t.eq('Supporting Cast: 3 slots', ctx.rentalLimitFor_(cust(ctx)), 3);
+    t.eq('Admit One (supporting_cast): 3 slots', ctx.rentalLimitFor_(cust(ctx)), 3);
     const res = start(ctx);
     t.eq('  ...never a free slot, even with nothing out: $0.50 off ($3 -> $2.50)',
       [res.slot_type, res.base_cents, res.discount_cents], ['paid', 250, 50]);
@@ -508,7 +508,7 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     const ctx = ctxWith({ cust: SUPPORT, rentals: [] , settings: {} });
     ctx.__store.Customers[0].free_rental_credits = 1;
     const res = start(ctx);
-    t.eq('a Supporting Cast member\'s promo credit still works (no free slot to protect)', res.base_cents, 0);
+    t.eq('an Admit One member\'s promo credit still works (no free slot to protect)', res.base_cents, 0);
   });
   block(() => {
     const many = []; for (let i = 0; i < 200; i++) many.push(member(i, { tier: 'supporting_cast', founding: 'FALSE' }));
