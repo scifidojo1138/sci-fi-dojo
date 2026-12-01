@@ -448,6 +448,10 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     const mins = (new Date(h.expires_at).getTime() - t0) / 60000;
     t.ok('a hold lasts 45 minutes (Stripe needs 30+, plus webhook delay)', mins > 44.9 && mins < 45.1);
     t.eq('  ...and carries the price for Netlify to check', h.amount_cents, 800);
+    t.eq('  ...and who it is for, so Netlify needs no second lookup',
+      [h.customer_id, h.stripe_customer_id, h.email, h.display_name], ['CUS-0001', 'cus_stripe', 'r@x.com', 'Rita']);
+    const again0 = hold(ctx);
+    t.eq('  ...on a repeat tap too', [again0.customer_id, again0.stripe_customer_id], ['CUS-0001', 'cus_stripe']);
     t.eq('  ...and sales tax by default (added on top, like rentals)', h.tax_pct, 6.625);
     // Pretend the hold was taken 20 minutes ago.
     const row = ctx.__store['Membership Holds'][0];
@@ -458,6 +462,10 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     t.ok('  ...and pushes its end out to now + 45', left > 44.9 && left < 45.1);
     t.eq('  ...in the sheet as well', row.expires_at, again.expires_at);
     t.eq('  ...without a second row', ctx.__store['Membership Holds'].length, 1);
+  });
+  block(() => {
+    const h = hold(holdCtx([], { customers: [Object.assign({}, CUST, { stripe_customer_id: '' })] }));
+    t.eq('a customer who has never paid gets a blank stripe_customer_id, not an error', [h.ok, h.stripe_customer_id], [true, '']);
   });
   block(() => {
     t.eq('double feature founding price', hold(holdCtx([]), 'double_feature').amount_cents, 1400);
