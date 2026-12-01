@@ -262,8 +262,47 @@ const joinSuite = () => suite('rent.html: joining a membership', async (t) => {
   } catch (e) { t.ok('join case threw unexpectedly: ' + e.message, false); }
 });
 
+// The tester switch: &memberships=test shows Join and points ONLY the
+// membership calls at onboarding's test-mode branch deploy.
+const testerSuite = () => suite('rent.html: membership tester switch', async (t) => {
+  try {
+    const BRANCH = 'https://claude-sfd-onboarding-repo-sz0ct9--scifidojo-onboarding.netlify.app/.netlify/functions';
+    const plain = loadPage(RENT, '?token=cus_x').ctx;
+    t.eq('without the switch, sign-ups stay closed', [plain.MEMBERSHIPS_OPEN, plain.MEMBERSHIPS_TEST_MODE], [false, false]);
+    t.ok('  ...and membership calls go to production', plain.MEMBERSHIP_CHECKOUT_FN.indexOf(BRANCH) === -1 && /\/membership-checkout$/.test(plain.MEMBERSHIP_CHECKOUT_FN));
+    t.eq('memberships=1 is not the switch', loadPage(RENT, '?token=cus_x&memberships=1').ctx.MEMBERSHIPS_TEST_MODE, false);
+
+    const page = loadPage(RENT, '?token=cus_x&memberships=test');
+    const ctx = page.ctx;
+    t.eq('memberships=test turns on test mode', ctx.MEMBERSHIPS_TEST_MODE, true);
+    t.eq('  ...checkout goes to the test-mode branch deploy', ctx.MEMBERSHIP_CHECKOUT_FN, BRANCH + '/membership-checkout');
+    t.eq('  ...and so does the portal', ctx.MEMBERSHIP_PORTAL_FN, BRANCH + '/membership-portal');
+    t.ok('  ...rentals are unchanged', ctx.RENTAL_FN_BASE.indexOf('claude-sfd-onboarding-repo') === -1);
+    t.eq('  ...and the real switch is still off', ctx.MEMBERSHIPS_OPEN, false);
+
+    ctx.token = 'cus_x';
+    ctx.member = { customer_id: 'CUS-0001', comp: false, active: true, rentals: [], membership: { tier: 'none' } };
+    ctx.membershipAvail = { ok: true, phase: 'founding', supporting_cast: 'open', matinee: 'open', double_feature: 'open',
+      tiers: { supporting_cast: { price_cents: 400, slots: 3, free_slots: 0, discount_cents: 50, founding_price: false },
+               matinee: { price_cents: 800, slots: 3, free_slots: 1, discount_cents: 50, founding_price: true },
+               double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_cents: 100, founding_price: true } } };
+    ctx.renderMembershipCard();
+    const c = text(page.els.membershipBody.innerHTML);
+    t.ok('  ...the Join options show for the tester', page.els.membershipCard.style.display === '' && /JOIN ADMIT ONE/.test(c));
+    t.ok('  ...marked TEST MODE', /TEST MODE/.test(c));
+    t.ok('the TEST MODE note never shows without the switch', !/TEST MODE/.test(plain.testModeNote_()));
+
+    let called = null;
+    ctx.__timers(true);
+    ctx.reportClientError = () => {}; ctx.appBusy = () => {};
+    ctx.fetchWithTimeout = (url) => { called = url; return Promise.resolve({ json: () => Promise.resolve({ ok: true, url: 'https://checkout.stripe.com/t' }) }); };
+    await ctx.goJoinMembership({ dataset: { tier: 'matinee' }, textContent: 'JOIN MATINEE', disabled: false });
+    t.eq('  ...and JOIN really calls the branch deploy', called, BRANCH + '/membership-checkout');
+  } catch (e) { t.ok('tester case threw unexpectedly: ' + e.message, false); }
+});
+
 const sync = module.exports;
 module.exports = async () => {
-  const a = sync(); const b = await joinSuite();
-  return { pass: a.pass + b.pass, failures: a.failures.concat(b.failures) };
+  const a = sync(); const b = await joinSuite(); const c = await testerSuite();
+  return { pass: a.pass + b.pass + c.pass, failures: a.failures.concat(b.failures, c.failures) };
 };

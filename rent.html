@@ -11313,8 +11313,22 @@ var TIER_NAMES = { supporting_cast: 'Admit One', matinee: 'Matinee', double_feat
 // member's own card (tier, MANAGE) shows regardless, and while this is
 // off nobody can become one. Flip to true to open sign-ups.
 var MEMBERSHIPS_OPEN = false;
-var MEMBERSHIP_CHECKOUT_FN = RENTAL_FN_BASE + '/membership-checkout';
-var MEMBERSHIP_PORTAL_FN   = RENTAL_FN_BASE + '/membership-portal';
+// Tester switch (2026-12-01): adding &memberships=test to an account link
+// shows the Join options on that page load only, and sends the two
+// membership calls (checkout and portal) to onboarding's branch deploy,
+// which runs Stripe in TEST mode. Production functions use the LIVE key,
+// so a plain switch would reach live Stripe. Rentals are untouched: they
+// still go to RENTAL_FN_BASE. Note the backend is shared, so a test join
+// marks that account a member in the live sheet; test with a test account
+// and clear its tier afterwards.
+var MEMBERSHIP_TEST_FN_BASE = 'https://claude-sfd-onboarding-repo-sz0ct9--scifidojo-onboarding.netlify.app/.netlify/functions';
+var MEMBERSHIPS_TEST_MODE = (function() {
+  try { return new URLSearchParams(window.location.search).get('memberships') === 'test'; }
+  catch (e) { return false; }
+})();
+var MEMBERSHIP_FN_BASE     = MEMBERSHIPS_TEST_MODE ? MEMBERSHIP_TEST_FN_BASE : RENTAL_FN_BASE;
+var MEMBERSHIP_CHECKOUT_FN = MEMBERSHIP_FN_BASE + '/membership-checkout';
+var MEMBERSHIP_PORTAL_FN   = MEMBERSHIP_FN_BASE + '/membership-portal';
 function membership_() { return (member && member.membership) || { tier: 'none' }; }
 function tierName_(t) { return TIER_NAMES[t] || ''; }
 // A member whose benefits are live: active, or past_due inside its grace.
@@ -11524,6 +11538,13 @@ function keepDaysFrom_() {
   return (membershipAvail && membershipAvail.keep_days > 0) ? membershipAvail.keep_days : keepDays_();
 }
 
+// Visible only to a tester, so nobody mistakes a test checkout for a real one.
+function testModeNote_() {
+  return MEMBERSHIPS_TEST_MODE
+    ? '<div class="acct-row-sub" style="padding:0 0 10px;color:var(--warning);">TEST MODE: memberships use Stripe test payments.</div>'
+    : '';
+}
+
 function renderMembershipCard() {
   var card = document.getElementById('membershipCard');
   var body = document.getElementById('membershipBody');
@@ -11550,12 +11571,12 @@ function renderMembershipCard() {
     }
     html += '<a class="mgmt-btn mgmt-change" style="width:100%;margin:12px 0 0;" href="javascript:void(0)" role="button" onclick="goMembershipPortal(this)">MANAGE MEMBERSHIP</a>' +
       '<div id="membershipAlert"></div>';
-    body.innerHTML = html;
+    body.innerHTML = testModeNote_() + html;
     return;
   }
 
   // Free account, or a member whose membership ended: the Join options.
-  if (!MEMBERSHIPS_OPEN) { card.style.display = 'none'; return; }
+  if (!MEMBERSHIPS_OPEN && !MEMBERSHIPS_TEST_MODE) { card.style.display = 'none'; return; }
   if (!member.active) {
     body.innerHTML = '<div class="acct-row-sub">Memberships open up once your account is active again.</div>';
     return;
@@ -11571,7 +11592,7 @@ function renderMembershipCard() {
   var intro = m.tier_status === 'ended'
     ? 'Your membership has ended. You can join again any time.'
     : 'More discs out at once and a member price on every rental. Matinee and Double Feature add free rentals.';
-  var html2 = '<div class="acct-row-sub" style="padding:0 0 10px;">' + intro + '</div>';
+  var html2 = testModeNote_() + '<div class="acct-row-sub" style="padding:0 0 10px;">' + intro + '</div>';
   ['supporting_cast', 'matinee', 'double_feature'].forEach(function(t) {
     var info = (a.tiers || {})[t];
     if (!info) return;
