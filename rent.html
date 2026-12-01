@@ -11552,14 +11552,17 @@ function fmtYmd_(ymd) {
   return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function tierPerksText_(t) {
-  // t: { slots, free_slots, discount_cents } from either payload.
-  // Admit One has no free rental, so it says "every rental".
+function tierPerksText_(t, tier) {
+  // t: { slots, free_slots, discount_cents } from either payload; tier is
+  // the key. Admit One has no free rental, so it says "every rental".
+  // Every tier gets member events (movie nights and meetups, free snacks
+  // and drinks); Double Feature adds a guest (decision 2026-12-01).
+  var events = ' &middot; member events' + (tier === 'double_feature' ? ' plus a guest' : '');
   if (!(t.free_slots > 0)) {
-    return t.slots + ' discs at a time &middot; ' + money(t.discount_cents) + ' off every rental &middot; member events';
+    return t.slots + ' discs at a time &middot; ' + money(t.discount_cents) + ' off every rental' + events;
   }
   return t.slots + ' discs at a time &middot; ' + t.free_slots + ' free rental' + (t.free_slots === 1 ? '' : 's') +
-    ' out at once, kept up to ' + keepDaysFrom_() + ' days &middot; ' + money(t.discount_cents) + ' off every other rental';
+    ' out at once, kept up to ' + keepDaysFrom_() + ' days &middot; ' + money(t.discount_cents) + ' off every other rental' + events;
 }
 function keepDaysFrom_() {
   return (membershipAvail && membershipAvail.keep_days > 0) ? membershipAvail.keep_days : keepDays_();
@@ -11581,7 +11584,7 @@ function renderMembershipCard() {
       acctRow('Tier', esc(tierName_(m.tier)), m.founding ? 'Founding member' : '') +
       acctRow('Status', st[0], m.tier_status === 'past_due'
         ? 'Update your payment in Manage Membership' : '', st[1]) +
-      acctRow('Includes', '', tierPerksText_(m)) +
+      acctRow('Includes', '', tierPerksText_(m, m.tier)) +
       ((m.tier_status === 'active' || m.benefits) && m.free_slots > 0
         ? acctRow('Free rentals', (m.free_slots - Math.min(m.free_slots, freeSlotsUsed_())) + ' of ' + m.free_slots + ' open', '')
         : '') +
@@ -11635,7 +11638,7 @@ function renderMembershipCard() {
     html2 += '<div class="acct-row" style="padding:12px 0;">' +
       '<div class="acct-row-main"><span class="acct-row-lbl">' + esc(tierName_(t)) + '</span>' +
       '<span class="acct-row-val">' + money(info.price_cents) + '/month plus tax</span></div>' +
-      '<div class="acct-row-sub">' + tierPerksText_(info) +
+      '<div class="acct-row-sub">' + tierPerksText_(info, t) +
         // founding_price rides each tier (Admit One never has one);
         // an older backend without it falls back to the phase.
         ((info.founding_price !== undefined ? info.founding_price : a.phase === 'founding') ? ' &middot; founding member price' : '') +
