@@ -11305,7 +11305,9 @@ function promoPriceHtml(nowCents, wasCents) {
 // `member.membership` is always an object from a 2026.11.30+ backend
 // ({tier:'none'} for a free account); an older backend sends nothing, and
 // that reads as a free account, so nothing changes until the deploy lands.
-var TIER_NAMES = { supporting_cast: 'Supporting Cast', matinee: 'Matinee', double_feature: 'Double Feature' };
+// The one place tier display names live. supporting_cast is shown as
+// "Admit One" (renamed 2026-12-01); the key itself never changes.
+var TIER_NAMES = { supporting_cast: 'Admit One', matinee: 'Matinee', double_feature: 'Double Feature' };
 // Off until onboarding's membership-checkout / membership-portal functions
 // and backend 2026.12.01 are both deployed. Gates only the Join offer: a
 // member's own card (tier, MANAGE) shows regardless, and while this is
@@ -11511,7 +11513,7 @@ function fmtYmd_(ymd) {
 
 function tierPerksText_(t) {
   // t: { slots, free_slots, discount_cents } from either payload.
-  // Supporting Cast has no free rental, so it says "every rental".
+  // Admit One has no free rental, so it says "every rental".
   if (!(t.free_slots > 0)) {
     return t.slots + ' discs at a time &middot; ' + money(t.discount_cents) + ' off every rental &middot; member events';
   }
@@ -11578,10 +11580,10 @@ function renderMembershipCard() {
       '<div class="acct-row-main"><span class="acct-row-lbl">' + esc(tierName_(t)) + '</span>' +
       '<span class="acct-row-val">' + money(info.price_cents) + '/month plus tax</span></div>' +
       '<div class="acct-row-sub">' + tierPerksText_(info) +
-        // founding_price rides each tier (Supporting Cast never has one);
+        // founding_price rides each tier (Admit One never has one);
         // an older backend without it falls back to the phase.
         ((info.founding_price !== undefined ? info.founding_price : a.phase === 'founding') ? ' &middot; founding member price' : '') +
-        (t === 'supporting_cast' ? ' &middot; supports Sci-Fi Dojo' : '') + '</div>' +
+        (t === 'supporting_cast' ? '<br>Back the shop. Your seat at every movie night.' : '') + '</div>' +
       (open
         ? '<button class="btn-primary" style="width:100%;margin:10px 0 0;" data-tier="' + t + '" onclick="goJoinMembership(this)">JOIN ' + esc(tierName_(t).toUpperCase()) + '</button>'
         : '<div class="acct-row-sub" style="padding-top:8px;color:var(--warning);">Full right now.</div>') +
