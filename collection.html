@@ -111,6 +111,13 @@ h1 { font-size: 15px; letter-spacing: .18em; text-transform: uppercase; font-wei
   position: absolute; left: 6px; top: 6px; background: rgba(20,24,31,.88); color: #fff;
   font-size: 9px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 7px; border-radius: 4px;
 }
+/* Bottom-left: a Vault title, rentable by Matinee and Double Feature
+   members only. White on deep purple passes contrast at this size. */
+.vault {
+  position: absolute; left: 6px; bottom: 6px; background: #5b2a86; color: #fff;
+  font-size: 9px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 7px; border-radius: 4px;
+  font-weight: 700;
+}
 /* Top-right, opposite "Out". Ink on orange, not white on orange: white
    text fails contrast on --orange at this size. */
 .new {
@@ -152,10 +159,10 @@ footer a { color: var(--ink-mid); }
   <div class="grid" id="grid"></div>
   <div class="msg" id="msg">Loading the collection...</div>
 
-  <!-- v2026.12.01 -->
+  <!-- v2026.12.02 -->
   <footer>
     <a href="/">Home</a> &middot; <a href="/rent">My Account</a> &middot; <a href="/terms">Terms</a><br>
-    v2026.12.01
+    v2026.12.02
   </footer>
 </div>
 
@@ -236,6 +243,7 @@ footer a { color: var(--ink-mid); }
                'onerror="this.remove()">' +
           (it.avail ? '' : '<span class="out">Out</span>') +
           (it.added && it.added >= cutoff ? '<span class="new">New</span>' : '') +
+          (it.vault ? '<span class="vault">Vault &middot; Members only</span>' : '') +
         '</div>' +
         '<div class="t">' + esc(it.title) + '</div>' +
         (meta ? '<div class="m">' + meta + '</div>' : '') +

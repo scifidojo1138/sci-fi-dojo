@@ -169,6 +169,10 @@ module.exports = () => suite('promo codes: rent one get one free + code dates', 
   // --- the whole loop, through confirm ----------------------------------
   block(() => {
     const ctx = ctxWith({ codes: [BOGO] });
+    // Rentals started in the same millisecond can share a txnId (1 in 100),
+    // which made this case fail now and then; give it unique ids.
+    let seq = 0;
+    ctx.txnId = (prefix) => prefix + '-T' + (++seq);
     ctx.doRedeemPromo({ token: 'cus_tok', code: 'rentone' });
     const first = ctx.doRentStart({ token: 'cus_tok', item_id: 'SFD-0100' });
     ctx.doRentConfirm({ rental_id: first.rental_id });

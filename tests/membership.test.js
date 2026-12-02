@@ -568,9 +568,9 @@ module.exports = () => suite('memberships: slots, free-slot fee, spot holds, Str
     t.eq('open/closed per tier, never counts', [res.ok, res.phase, res.matinee, res.double_feature], [true, 'founding', 'open', 'closed']);
     t.ok('  ...no seat counts anywhere in the reply', !/taken|seats|remaining|"count"|cap_/.test(JSON.stringify(res)));
     t.eq('  ...with what each tier includes, from Settings', res.tiers,
-      { supporting_cast: { price_cents: 400, slots: 3, free_slots: 0, discount_cents: 50, founding_price: false },
-        matinee: { price_cents: 800, slots: 3, free_slots: 1, discount_cents: 50, founding_price: true },
-        double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_cents: 100, founding_price: true } });
+      { supporting_cast: { price_cents: 400, slots: 3, free_slots: 0, discount_cents: 50, founding_price: false, vault: false },
+        matinee: { price_cents: 800, slots: 3, free_slots: 1, discount_cents: 50, founding_price: true, vault: true },
+        double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_cents: 100, founding_price: true, vault: true } });
     t.eq('  ...and the free-slot terms', [res.keep_days, res.weekly_cents], [30, 500]);
     const std = holdCtx([], { today: '2027-01-02' }).getMembershipAvailability();
     ctx.__store.Customers.splice(1, 5);

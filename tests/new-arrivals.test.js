@@ -27,7 +27,7 @@ module.exports = async () => {
     { id: 'SFD-0010', title: 'Alien',      format: 'DVD', genre: [], avail: true,  added: shopDay(-200) },
     { id: 'SFD-1230', title: 'Singles',    format: 'DVD', genre: [], avail: true,  added: shopDay(-1) },
     { id: 'SFD-1229', title: 'Brazil',     format: 'DVD', genre: [], avail: false, added: shopDay(-1) },
-    { id: 'SFD-0500', title: 'Zardoz',     format: 'DVD', genre: [], avail: true,  added: shopDay(-40) },
+    { id: 'SFD-0500', title: 'Zardoz',     format: 'DVD', genre: [], avail: true,  added: shopDay(-40), vault: true },
     { id: 'SFD-0001', title: 'Akira',      format: 'DVD', genre: [], avail: true },  // no date at all
   ];
   const col = loadPage(COLLECTION, '', {
@@ -78,7 +78,7 @@ module.exports = async () => {
       t.eq('/collection feed carries the arrival day', items[0].added, '2026-08-02');
       t.eq('  ...omitted when unknown, to keep the payload lean', 'added' in items[1], false);
       t.ok('  ...never a time of day', !/T/.test(items[0].added));
-      t.eq('the cache key moved, so a cached payload without dates is not served', ctx.PUBLIC_CATALOG_CACHE_KEY, 'public_catalog_v2');
+      t.eq('the cache key moved, so a cached payload without dates is not served', ctx.PUBLIC_CATALOG_CACHE_KEY, 'public_catalog_v3');
     });
 
     // --- where the date gets written ---------------------------------------
@@ -196,6 +196,8 @@ module.exports = async () => {
       t.ok('  ...alongside Out when it is rented', /class="out"/.test(cardFor('SFD-1229')) && /class="new"/.test(cardFor('SFD-1229')));
       t.ok('a disc added 40 days ago does not', !/class="new"/.test(cardFor('SFD-0500')));
       t.ok('an undated disc does not', !/class="new"/.test(cardFor('SFD-0001')));
+      t.ok('a Vault title is marked members only', /class="vault">Vault &middot; Members only</.test(cardFor('SFD-0500')));
+      t.ok('  ...and a general one is not', !/class="vault"/.test(cardFor('SFD-0010')));
     });
   });
 };
