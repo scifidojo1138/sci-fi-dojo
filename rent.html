@@ -974,6 +974,7 @@ select option{background:var(--panel2);color:var(--text);}
       <div class="receipt"   id="sucReceipt"></div>
       <div id="sucReportLink" style="margin-bottom:14px;"></div>
       <div id="sucReviewCard" style="display:none;margin-bottom:14px;"></div>
+      <div id="sucJoinPrompt"></div>
       <button class="btn-primary" id="sucBtn" style="display:block;width:100%;margin:0;" onclick="goStatus()">BACK TO MY ACCOUNT</button>
     </div>
   </div>
@@ -11633,19 +11634,25 @@ function renderMembershipCard() {
   var a = membershipAvail;
   var intro = m.tier_status === 'ended'
     ? 'Your membership has ended. You can join again any time.'
-    : 'More discs out at once and a member price on every rental. Matinee and Double Feature add free rentals.';
+    : 'Matinee and Double Feature are the main memberships: free rentals, more discs out at once, a member price on every other rental, and member events.';
   var html2 = returnNoticeHtml_() + '<div class="acct-row-sub" style="padding:0 0 10px;">' + intro + '</div>';
-  ['supporting_cast', 'matinee', 'double_feature'].forEach(function(t) {
+  // Admit One is always last and set a little apart (decision 2026-12-02):
+  // Matinee and Double Feature are the main memberships; Admit One is for
+  // people who want to stay involved and come to events, not rent.
+  ['matinee', 'double_feature', 'supporting_cast'].forEach(function(t) {
     var info = (a.tiers || {})[t];
     if (!info) return;
     var open = a[t] === 'open';
+    if (t === 'supporting_cast') {
+      html2 += '<div class="acct-row-sub" style="margin-top:6px;padding:14px 0 0;border-top:1px solid var(--border);">Not much of a renter? Stay part of the shop with Admit One.</div>';
+    }
     html2 += '<div class="acct-row" style="padding:12px 0;">' +
       '<div class="acct-row-main"><span class="acct-row-lbl">' + esc(tierName_(t)) + '</span>' +
       '<span class="acct-row-val">' + money(info.price_cents) + '/month plus tax</span></div>' +
       '<div class="acct-row-sub">' + tierPerksText_(info, t) +
         // founding_price rides each tier (Admit One never has one);
         // an older backend without it falls back to the phase.
-        ((info.founding_price !== undefined ? info.founding_price : a.phase === 'founding') ? ' &middot; founding member price' : '') +
+        ((info.founding_price !== undefined ? info.founding_price : a.phase === 'founding') ? ' &middot; founding member price for your first year' : '') +
         (t === 'supporting_cast' ? '<br>Back the shop. Your seat at every movie night.' : '') + '</div>' +
       (open
         ? '<button class="btn-primary" style="width:100%;margin:10px 0 0;" data-tier="' + t + '" onclick="goJoinMembership(this)">JOIN ' + esc(tierName_(t).toUpperCase()) + '</button>'
@@ -13328,6 +13335,51 @@ function celebrateRent_(rentalId, wasFree, slotType) {
   var freshR = (member.all_open || []).find(function(x) { return String(x.rental_id) === String(rentalId); }) ||
     { rental_id: rentalId, item_id: rentSelection.item_id, title: rentSelection.title, start_date: new Date().toISOString() };
   renderRentalTicket(freshR);
+  maybeShowJoinPrompt_(rentalId);
+}
+
+// JOIN PROMPT (2026-12-02): after a non-member's third rental in a
+// calendar month (shop time), once per session, while at least one tier
+// is open. Names only the open tiers; no savings language, never a
+// pointer to staff. Members (any status but ended) and comp never see it.
+function rentalsThisMonth_(extraId) {
+  var ny = { timeZone: 'America/New_York', year: 'numeric', month: '2-digit' };
+  var thisMonth = new Date().toLocaleDateString('en-US', ny);
+  var seen = {};
+  var n = 0;
+  (member.all_open || []).concat(member.rental_history || []).forEach(function(r) {
+    var d = new Date(r.start_date);
+    if (isNaN(d.getTime()) || seen[r.rental_id]) return;
+    seen[r.rental_id] = true;
+    if (d.toLocaleDateString('en-US', ny) === thisMonth) n++;
+  });
+  if (extraId && !seen[extraId]) n++; // the rental just made, if the refresh raced it
+  return n;
+}
+function joinListText_(names) {
+  if (names.length <= 1) return names.join('');
+  return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+}
+async function maybeShowJoinPrompt_(rentalId) {
+  try {
+    if (!MEMBERSHIPS_OPEN || !member || member.comp) return;
+    var m = membership_();
+    if (TIER_NAMES[m.tier] && m.tier_status !== 'ended') return;
+    if (rentalsThisMonth_(rentalId) < 3) return;
+    var flag = 'sfd_join_prompt_' + token;
+    try { if (sessionStorage.getItem(flag)) return; } catch (e) {}
+    if (!membershipAvail) await loadMembershipAvailability();
+    var a = membershipAvail;
+    if (!a) return;
+    var open = ['matinee', 'double_feature', 'supporting_cast'].filter(function(t) { return a[t] === 'open'; });
+    if (!open.length) return;
+    var el = document.getElementById('sucJoinPrompt');
+    if (!el) return;
+    try { sessionStorage.setItem(flag, '1'); } catch (e) {}
+    el.innerHTML = '<div class="acct-row-sub" style="margin:0 0 12px;text-align:center;">Sci-Fi Dojo memberships are open: ' +
+      esc(joinListText_(open.map(tierName_))) + '. See Account to join.</div>' +
+      '<a class="mgmt-btn mgmt-change" style="width:100%;margin:0 0 14px;" href="javascript:void(0)" role="button" onclick="goAccount()">SEE MEMBERSHIPS</a>';
+  } catch (e) { /* a prompt must never get in the way of the rental */ }
 }
 
 // Did the rental land despite the abort? Polls the account the same way
@@ -13891,6 +13943,7 @@ function showSuccess(type, title, sub, rows, btnLabel, btnAction) {
   document.getElementById('sucReviewCard').style.display = 'none';
   document.getElementById('sucReviewCard').innerHTML = '';
   document.getElementById('sucTicket').innerHTML = '';
+  document.getElementById('sucJoinPrompt').innerHTML = '';
   var btn = document.getElementById('sucBtn');
   btn.textContent = btnLabel || 'BACK TO MY ACCOUNT';
   btn.onclick = btnAction || goStatus;
