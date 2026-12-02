@@ -170,7 +170,7 @@ module.exports = () => suite('catalog integrity: blank status, headers, error ca
       ['a vault title', 'SFD-0005',
         [{ item_id: 'SFD-0005', title: 'Vault', in_rotation: 'TRUE', status: 'available',
            collection: 'vault' }],
-        'vault'],
+        'in the Vault'],
     ];
     cases.forEach(([label, id, catalog, want]) => {
       t.threw(`${label} says so: "${want}"`,

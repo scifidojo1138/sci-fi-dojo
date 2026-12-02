@@ -821,7 +821,7 @@ select option{background:var(--panel2);color:var(--text);}
     <div id="walkthroughCard"></div>
 
     <div id="cabinetCodeSection">
-      <div class="section-hdr">CABINET CODE<div class="section-hdr-line"></div></div>
+      <div class="section-hdr"><span id="cabinetCodeHdr">CABINET CODE</span><div class="section-hdr-line"></div></div>
       <div id="codeContent"></div>
     </div>
 
@@ -11558,7 +11558,10 @@ function tierPerksText_(t, tier) {
   // the key. Admit One has no free rental, so it says "every rental".
   // Every tier gets member events (movie nights and meetups, free snacks
   // and drinks); Double Feature adds a guest (decision 2026-12-01).
-  var events = ' &middot; member events' + (tier === 'double_feature' ? ' plus a guest' : '');
+  var events = ' &middot; member events' + (tier === 'double_feature' ? ' plus a guest' : '') +
+    // The Vault: from the backend's tier info, or by tier for an older
+    // backend that does not send it.
+    ((t.vault !== undefined ? t.vault : (tier === 'matinee' || tier === 'double_feature')) ? ' &middot; the Vault' : '');
   if (!(t.free_slots > 0)) {
     return t.slots + ' discs at a time &middot; ' + money(t.discount_cents) + ' off every rental' + events;
   }
@@ -13746,22 +13749,28 @@ function goCode() {
 
   renderWalkthrough();
 
+  // The general code stays behind SHOW_CABINET_CODES (the shelf is open),
+  // but the Vault is a locked cabinet (2026-12-02): Matinee and Double
+  // Feature members always see its code here, whatever that flag says.
   var showCodeBox = SHOW_CABINET_CODES && st.showCode;
-  document.getElementById('cabinetCodeSection').style.display = showCodeBox ? '' : 'none';
-  if (showCodeBox) {
-    var html =
-      '<div class="code-display">' +
-        '<div class="code-label">General Collection</div>' +
-        '<div class="code-value">' + esc(member.cabinet_code || '----') + '</div>' +
-        '<div class="code-expires">Rotates weekly. Personal to your account. Do not share.</div>' +
-      '</div>';
+  var showVault   = !!(member.vault_access && member.vault_code);
+  document.getElementById('cabinetCodeSection').style.display = (showCodeBox || showVault) ? '' : 'none';
+  document.getElementById('cabinetCodeHdr').textContent = showCodeBox ? 'CABINET CODE' : 'VAULT CODE';
+  if (showCodeBox || showVault) {
+    var html = showCodeBox
+      ? '<div class="code-display">' +
+          '<div class="code-label">General Collection</div>' +
+          '<div class="code-value">' + esc(member.cabinet_code || '----') + '</div>' +
+          '<div class="code-expires">Rotates weekly. Personal to your account. Do not share.</div>' +
+        '</div>'
+      : '';
 
-    if (member.vault_access && member.vault_code) {
+    if (showVault) {
       html +=
         '<div class="code-display vault">' +
-          '<div class="code-label">Vault Collection</div>' +
+          '<div class="code-label">The Vault</div>' +
           '<div class="code-value">' + esc(member.vault_code) + '</div>' +
-          '<div class="code-expires">Rotates weekly. Personal to your account. Do not share.</div>' +
+          '<div class="code-expires">For Matinee and Double Feature members. Please do not share it.</div>' +
         '</div>';
     }
 

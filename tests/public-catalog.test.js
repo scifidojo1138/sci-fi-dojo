@@ -31,7 +31,9 @@ module.exports = () => suite('public catalog: /collection feed', (t) => {
     const ctx = fresh();
     const res = ctx.getPublicCatalog();
     t.ok('returns ok', res.ok === true);
-    t.eq('only in-rotation, non-vault items', res.catalog.map((c) => c.id), ['SFD-0001', 'SFD-0002']);
+    t.eq('only in-rotation items, Vault titles included', res.catalog.map((c) => c.id), ['SFD-0001', 'SFD-0002', 'SFD-0004']);
+    t.eq('a Vault title is flagged', res.catalog[2].vault, true);
+    t.eq('...and a general one carries no flag at all', 'vault' in res.catalog[0], false);
 
     const alien = res.catalog[0];
     t.eq('carries id (which is also the cover filename)', alien.id, 'SFD-0001');
@@ -125,7 +127,7 @@ module.exports = () => suite('public catalog: /collection feed', (t) => {
     }) };
     let res = null;
     t.noThrow('a cache write failure does not break the endpoint', () => { res = ctx.getPublicCatalog(); });
-    t.ok('and it still returns the full catalog', res && res.catalog.length === 2);
+    t.ok('and it still returns the full catalog', res && res.catalog.length === 3);
   }
   {
     const ctx = fresh();
@@ -136,6 +138,6 @@ module.exports = () => suite('public catalog: /collection feed', (t) => {
     }) };
     let res = null;
     t.noThrow('a corrupt cache entry does not break the endpoint', () => { res = ctx.getPublicCatalog(); });
-    t.ok('it falls back to a live read', res && res.catalog.length === 2 && res.cached === false);
+    t.ok('it falls back to a live read', res && res.catalog.length === 3 && res.cached === false);
   }
 });
