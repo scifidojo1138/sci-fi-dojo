@@ -178,6 +178,7 @@ module.exports = () => suite('rent.html: memberships', (t) => {
     t.ok('  ...what it includes', /3 discs at a time · 1 free rental out at once, kept up to 30 days · \$0\.50 off every other rental · member events/.test(c));
     t.ok('  ...and a Double Feature member is told about the guest', /member events plus a guest/.test(text((() => { const d = rig(Object.assign({}, MATINEE, { tier: 'double_feature', slots: 4, free_slots: 2, discount_cents: 100 })); d.ctx.renderMembershipCard(); return d.els.membershipBody.innerHTML; })())));
     t.ok('  ...and MANAGE MEMBERSHIP', /MANAGE MEMBERSHIP/.test(c));
+    t.ok('  ...and how member events work (RSVP by replying)', /Member events are announced by email\. Reply to the invite to RSVP\./.test(c));
     t.ok('  ...and the Pause option (or what unlocks it)', /PAUSE MEMBERSHIP|once your discs are returned/.test(c));
     t.ok('  ...and no Join button', !/JOIN/.test(c));
   });
@@ -354,6 +355,7 @@ const pauseSuite = () => suite('rent.html: pause membership', async (t) => {
     t.ok('  ...a disc in the return bin counts as out too', !/PAUSE MEMBERSHIP/.test(bin.c));
     const paused = cardFor('?token=cus_x', { tier_status: 'paused', benefits: false });
     t.ok('a paused member gets no Pause button', !/PAUSE MEMBERSHIP/.test(paused.c));
+    t.ok('  ...nor the member events line (no benefits while paused)', !/Member events are announced/.test(paused.c));
 
     const run = async (reply) => {
       const r = cardFor('?token=cus_x');
