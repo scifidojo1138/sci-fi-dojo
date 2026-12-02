@@ -195,7 +195,11 @@ module.exports = () => suite('rent.html: memberships', (t) => {
                double_feature: { price_cents: 1400, slots: 4, free_slots: 2, discount_cents: 100, founding_price: true } } };
     r.ctx.renderMembershipCard();
     const c = text(r.els.membershipBody.innerHTML);
-    t.ok('Admit One is offered first at $4', c.indexOf('Admit One$4/month') !== -1 && c.indexOf('Admit One$4') < c.indexOf('Matinee$8/month'));
+    t.ok('Admit One is offered last at $4, after Matinee and Double Feature', c.indexOf('Admit One$4/month') !== -1 &&
+      c.indexOf('Matinee$8/month') < c.indexOf('Double Feature$14/month') && c.indexOf('Double Feature$14/month') < c.indexOf('Admit One$4'));
+    t.ok('  ...set apart under its own lead-in', /Not much of a renter\? Stay part of the shop with Admit One\./.test(c) &&
+      c.indexOf('Not much of a renter') > c.indexOf('JOIN DOUBLE FEATURE') && c.indexOf('Not much of a renter') < c.indexOf('Admit One$4'));
+    t.ok('  ...and the intro calls Matinee and Double Feature the main memberships', /Matinee and Double Feature are the main memberships/.test(c));
     t.ok('  ...with JOIN ADMIT ONE', /JOIN ADMIT ONE/.test(c));
     t.ok('  ...and never the old name', !/Supporting Cast/i.test(c));
     const scLine = c.slice(c.indexOf('Admit One$'), c.indexOf('JOIN ADMIT ONE'));
