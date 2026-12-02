@@ -753,7 +753,7 @@ select option{background:var(--panel2);color:var(--text);}
          Rewind posts going forward. -->
     <div id="rewindSection"></div>
     <!-- Version: update to the current date whenever this file is edited -->
-    <div style="text-align:center;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);opacity:.4;padding-bottom:8px;letter-spacing:.1em;">v2026.12.01</div>
+    <div style="text-align:center;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);opacity:.4;padding-bottom:8px;letter-spacing:.1em;">v2026.12.02</div>
     <div class="spacer"></div>
   </div>
 
@@ -11591,6 +11591,10 @@ function renderMembershipCard() {
       (m.member_since ? acctRow('Member since', fmtYmd_(m.member_since), '') : '');
     if (m.tier_status === 'paused') {
       html += '<div class="acct-row-sub" style="padding:8px 0 0;">While paused, rentals are priced like a free account.</div>';
+    } else if (m.benefits || m.tier_status === 'active') {
+      // Member events (decision 2026-12-02): announced by email, RSVP by
+      // replying. No RSVP system in the app; turnout is small.
+      html += '<div class="acct-row-sub" style="padding:8px 0 0;">Member events are announced by email. Reply to the invite to RSVP.</div>';
     }
     html += '<a class="mgmt-btn mgmt-change" style="width:100%;margin:12px 0 0;" href="javascript:void(0)" role="button" onclick="goMembershipPortal(this)">MANAGE MEMBERSHIP</a>';
     // Pause: only for an active member. With a disc out the backend would
