@@ -11559,6 +11559,8 @@ function tierPerksText_(t, tier) {
   // Every tier gets member events (movie nights and meetups, free snacks
   // and drinks); Double Feature adds a guest (decision 2026-12-01).
   var events = ' &middot; member events' + (tier === 'double_feature' ? ' plus a guest' : '') +
+    // Birthday month (2026-12-03): a free popcorn and candy, every tier.
+    ' &middot; a free popcorn and candy in your birthday month' +
     // The Vault: from the backend's tier info, or by tier for an older
     // backend that does not send it.
     ((t.vault !== undefined ? t.vault : (tier === 'matinee' || tier === 'double_feature')) ? ' &middot; the Vault' : '');
@@ -11592,7 +11594,8 @@ function renderMembershipCard() {
       ((m.tier_status === 'active' || m.benefits) && m.free_slots > 0
         ? acctRow('Free rentals', (m.free_slots - Math.min(m.free_slots, freeSlotsUsed_())) + ' of ' + m.free_slots + ' open', '')
         : '') +
-      (m.member_since ? acctRow('Member since', fmtYmd_(m.member_since), '') : '');
+      (m.member_since ? acctRow('Member since', fmtYmd_(m.member_since), '') : '') +
+      birthMonthHtml_();
     if (m.tier_status === 'paused') {
       html += '<div class="acct-row-sub" style="padding:8px 0 0;">While paused, rentals are priced like a free account.</div>';
     } else if (m.benefits || m.tier_status === 'active') {
@@ -11655,7 +11658,7 @@ function renderMembershipCard() {
       '<div class="acct-row-sub">' + tierPerksText_(info, t) +
         // founding_price rides each tier (Admit One never has one);
         // an older backend without it falls back to the phase.
-        ((info.founding_price !== undefined ? info.founding_price : a.phase === 'founding') ? ' &middot; founding member price for your first year' : '') +
+        ((info.founding_price !== undefined ? info.founding_price : a.phase === 'founding') ? ' &middot; founding member price, locked in for your first year' : '') +
         (t === 'supporting_cast' ? '<br>Back the shop. Your seat at every movie night.' : '') + '</div>' +
       (open
         ? '<button class="btn-primary" style="width:100%;margin:10px 0 0;" data-tier="' + t + '" onclick="goJoinMembership(this)">JOIN ' + esc(tierName_(t).toUpperCase()) + '</button>'
@@ -11665,6 +11668,55 @@ function renderMembershipCard() {
   html2 += '<div class="acct-row-sub" style="padding-top:8px;">Billed monthly to your card through Stripe. Cancel any time in Manage Membership.</div>' +
     '<div id="membershipAlert"></div>';
   body.innerHTML = html2;
+}
+
+// Birthday month (2026-12-03): set once here; after that it shows the
+// month and only a staff edit changes it. member.birth_month is absent on
+// an older backend, so the row stays hidden until the backend sends it.
+var BIRTH_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+  'August', 'September', 'October', 'November', 'December'];
+function birthMonthHtml_() {
+  if (!member || member.birth_month === undefined) return '';
+  var perk = 'A popcorn and a candy from the snack shelf, on us, that month.';
+  if (member.birth_month >= 1 && member.birth_month <= 12) {
+    return acctRow('Birthday month', esc(BIRTH_MONTHS[member.birth_month - 1]), perk);
+  }
+  var opts = '<option value="">Pick your month</option>' + BIRTH_MONTHS.map(function(n, i) {
+    return '<option value="' + (i + 1) + '">' + n + '</option>';
+  }).join('');
+  return '<div class="acct-row" style="padding:12px 0;">' +
+    '<div class="acct-row-main"><span class="acct-row-lbl">Birthday month</span></div>' +
+    '<div class="acct-row-sub">' + perk + ' Set it once; to change it later, email us.</div>' +
+    '<div style="display:flex;gap:8px;margin-top:8px;">' +
+      '<select id="birthMonthSel" aria-label="Birthday month" style="flex:1;">' + opts + '</select>' +
+      '<button class="btn-primary" id="birthMonthBtn" style="margin:0;width:auto;padding:0 18px;" onclick="saveBirthMonth(this)">SAVE</button>' +
+    '</div><div id="birthMonthMsg"></div></div>';
+}
+
+async function saveBirthMonth(el) {
+  var sel = document.getElementById('birthMonthSel');
+  var msg = document.getElementById('birthMonthMsg');
+  var month = sel ? String(sel.value || '') : '';
+  if (!month) {
+    if (msg) msg.innerHTML = '<div class="acct-row-sub" style="color:var(--warning);padding-top:6px;">Pick a month first.</div>';
+    return;
+  }
+  if (el) { el.disabled = true; el.textContent = 'SAVING...'; }
+  try {
+    var res = await fetchWithTimeout(BACKEND_URL, { method: 'POST', body: JSON.stringify({
+      action: 'set_birth_month', api_key: API_KEY, token: token, birth_month: month,
+    }) });
+    var data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Could not save.');
+    member.birth_month = data.birth_month;
+    renderMembershipCard();
+    var m2 = document.getElementById('membershipAlert');
+    if (m2 && data.perk_sent) m2.innerHTML = banner('ok', '&#127874;', '<strong>Happy birthday month!</strong> We just emailed you your birthday perk.');
+  } catch (e) {
+    reportClientError('saveBirthMonth', e, month);
+    if (el) { el.disabled = false; el.textContent = 'SAVE'; }
+    if (msg) msg.innerHTML = '<div class="acct-row-sub" style="color:var(--danger);padding-top:6px;">' + esc(e.message || 'Could not save. Please try again.') + '</div>';
+  }
 }
 
 async function goJoinMembership(el) {
@@ -13673,7 +13725,12 @@ function goRentals() {
 function renderPromoSection() {
   document.getElementById('promoCodeCard').style.display = member.promo_redeemed ? 'none' : '';
   var html = '';
-  if (freeCreditReady_()) {
+  var mm = membership_();
+  if (freeCreditReady_() && isMember_() && mm.free_slots > freeSlotsUsed_()) {
+    // A member's included free rental is used before a credit (doRentStart),
+    // so the credit's terms do not apply to the next rental.
+    html = banner('ok', '&#127881;', '<strong>You have a free rental waiting.</strong> It is used once your included free rentals are out.');
+  } else if (freeCreditReady_()) {
     html = banner('ok', '&#127881;', '<strong>Your next rental is free!</strong> Pick a disc below. The extended rental fee still applies if you keep it past 7 days.');
   } else if (!member.comp && member.free_rental_credits > 0) {
     // A rent-one-get-one credit still waiting on its paid rental. Must not
