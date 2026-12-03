@@ -753,7 +753,7 @@ select option{background:var(--panel2);color:var(--text);}
          Rewind posts going forward. -->
     <div id="rewindSection"></div>
     <!-- Version: update to the current date whenever this file is edited -->
-    <div style="text-align:center;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);opacity:.4;padding-bottom:8px;letter-spacing:.1em;">v2026.12.02</div>
+    <div style="text-align:center;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);opacity:.4;padding-bottom:8px;letter-spacing:.1em;">v2026.12.03</div>
     <div class="spacer"></div>
   </div>
 
@@ -14453,7 +14453,7 @@ async function notifyMe(itemId) {
   try {
     await postMemberRequest('notify', itemId);
     if (btn) btn.disabled = false;
-    confirmBrowseAction(itemId, 'We will notify you');
+    confirmBrowseAction(itemId, 'We will email you when it is back');
   } catch(e) {
     console.warn('Notify request failed:', e.message);
     if (btn) { btn.disabled = false; btn.textContent = 'TRY AGAIN'; }
@@ -14637,7 +14637,7 @@ function toggleStar(itemId) {
   var item = catalogByIdCache[itemId];
   if (!item) return;
   var type    = (item.status === 'available') ? 'saved' : 'notify';
-  var message = (type === 'saved') ? 'Saved' : 'We will notify you';
+  var message = (type === 'saved') ? 'Saved' : 'We will email you when it is back';
   // Update localStorage star state
   var starred = getStarred();
   var sidx    = starred.indexOf(itemId);
