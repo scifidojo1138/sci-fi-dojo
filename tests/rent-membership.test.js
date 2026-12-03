@@ -206,7 +206,7 @@ module.exports = () => suite('rent.html: memberships', (t) => {
     t.ok('  ...no founding label on it, and its tagline', !/founding/.test(scLine) && /Back the shop\. Your seat at every movie night\./.test(scLine));
     t.ok('a free account sees both tiers with their prices', /Matinee\$8\/month/.test(c) && /Double Feature\$14\/month/.test(c));
     t.ok('  ...each labelled plus tax', /Admit One\$4\/month plus tax/.test(c) && /Matinee\$8\/month plus tax/.test(c) && /Double Feature\$14\/month plus tax/.test(c));
-    t.ok('  ...the founding label', /founding member price/.test(c));
+    t.ok('  ...the founding label', /founding member price, locked in for your first year/.test(c));
     t.ok('  ...JOIN for an open tier', /JOIN MATINEE/.test(c));
     t.ok('  ...and "Full right now" for a closed one, with no button', /Full right now/.test(c) && !/JOIN DOUBLE FEATURE/.test(c));
   });
