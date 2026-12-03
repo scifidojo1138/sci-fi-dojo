@@ -357,6 +357,35 @@ select option{background:var(--panel2);color:var(--text);}
 /* ACCOUNT INFO ROWS (account screen) -- same row look as the hours table,
    with an optional dim sub-line for rows that need a second detail. */
 .acct-row{padding:9px 0;border-bottom:1px solid var(--border);}
+/* Membership Join card (2026-12-03): styled after the launch email.
+   Each tier gets the email's colour bar (Matinee cyan, Double Feature
+   orange, Admit One a plain outline, set apart), larger type, and its
+   perks as a list rather than one dotted line. */
+.join-intro{font-size:14px;line-height:1.55;color:var(--text-mid);padding:0 0 4px;}
+.join-kicker{font-family:'Orbitron',monospace;font-weight:700;font-size:12px;letter-spacing:2px;color:var(--accent2);margin:14px 0 10px;}
+.join-tier{background:var(--panel2);border:1px solid var(--border);border-left:5px solid var(--accent);border-radius:var(--r-sm);padding:16px 16px 14px;margin:0 0 14px;}
+.join-tier.double{border-left-color:var(--accent2);}
+.join-tier.admit{background:transparent;border-left-width:1px;border-color:var(--border2);}
+.join-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;}
+.join-name{font-family:'Orbitron',monospace;font-weight:700;font-size:16px;letter-spacing:2px;color:var(--text);text-transform:uppercase;}
+.join-price{font-family:'Share Tech Mono',monospace;color:var(--text);white-space:nowrap;}
+.join-price b{font-size:22px;}
+.join-price span{font-size:13px;color:var(--text-mid);}
+.join-badge{display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;border:1px solid var(--accent2);color:var(--accent2);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;}
+.join-tag{margin-top:8px;font-size:14px;color:var(--text-mid);font-style:italic;}
+.join-perks{list-style:none;margin:12px 0 0;padding:0;}
+.join-perks li{position:relative;padding:3px 0 3px 18px;font-size:15px;line-height:1.45;color:var(--text);}
+.join-perks li::first-letter{text-transform:uppercase;}
+.join-perks li::before{content:'';position:absolute;left:2px;top:11px;width:7px;height:7px;border-radius:2px;background:var(--accent);}
+.join-tier.double .join-perks li::before,.join-perks.double li::before{background:var(--accent2);}
+.join-tier.admit .join-perks li::before,.join-perks.admit li::before{background:var(--text-dim);}
+.join-btn{display:block;width:100%;margin:14px 0 0;padding:16px;border:none;border-radius:999px;font-family:'Orbitron',monospace;font-size:13px;font-weight:700;letter-spacing:2px;cursor:pointer;background:var(--accent);color:var(--bg);}
+.join-tier.double .join-btn{background:var(--accent2);color:#14181F;}
+.join-tier.admit .join-btn{background:transparent;color:var(--text);border:1.5px solid var(--border2);}
+.join-btn:disabled{opacity:.6;cursor:default;}
+.join-full{margin-top:12px;font-size:14px;color:var(--warning);}
+.join-apart{font-size:14px;line-height:1.5;color:var(--text-mid);margin:20px 0 10px;padding-top:16px;border-top:1px solid var(--border);}
+.join-foot{font-size:13px;line-height:1.5;color:var(--text-dim);padding-top:4px;}
 .acct-row:last-child{border-bottom:none;}
 .acct-row-main{display:flex;justify-content:space-between;gap:16px;font-size:14px;}
 .acct-row-lbl{color:var(--text-mid);}
@@ -11590,7 +11619,10 @@ function renderMembershipCard() {
       acctRow('Tier', esc(tierName_(m.tier)), m.founding ? 'Founding member' : '') +
       acctRow('Status', st[0], m.tier_status === 'past_due'
         ? 'Update your payment in Manage Membership' : '', st[1]) +
-      acctRow('Includes', '', tierPerksText_(m, m.tier)) +
+      // Same list as the Join card (2026-12-03), easier to read than one dotted line.
+      '<div class="acct-row"><div class="acct-row-main"><span class="acct-row-lbl">Includes</span></div>' +
+        '<ul class="join-perks ' + (m.tier === 'double_feature' ? 'double' : m.tier === 'supporting_cast' ? 'admit' : 'matinee') + '">' +
+        tierPerksText_(m, m.tier).split(' &middot; ').map(function(p) { return '<li>' + p + '</li>'; }).join('') + '</ul></div>' +
       ((m.tier_status === 'active' || m.benefits) && m.free_slots > 0
         ? acctRow('Free rentals', (m.free_slots - Math.min(m.free_slots, freeSlotsUsed_())) + ' of ' + m.free_slots + ' open', '')
         : '') +
@@ -11641,7 +11673,8 @@ function renderMembershipCard() {
   var intro = m.tier_status === 'ended'
     ? 'Your membership has ended. You can join again any time.'
     : 'Matinee and Double Feature are the main memberships: free rentals, more discs out at once, a member price on every other rental, and member events.';
-  var html2 = returnNoticeHtml_() + '<div class="acct-row-sub" style="padding:0 0 10px;">' + intro + '</div>';
+  var html2 = returnNoticeHtml_() + '<div class="join-intro">' + intro + '</div>' +
+    '<div class="join-kicker">PICK YOUR SEAT</div>';
   // Admit One is always last and set a little apart (decision 2026-12-02):
   // Matinee and Double Feature are the main memberships; Admit One is for
   // people who want to stay involved and come to events, not rent.
@@ -11650,22 +11683,26 @@ function renderMembershipCard() {
     if (!info) return;
     var open = a[t] === 'open';
     if (t === 'supporting_cast') {
-      html2 += '<div class="acct-row-sub" style="margin-top:6px;padding:14px 0 0;border-top:1px solid var(--border);">Not much of a renter? Stay part of the shop with Admit One.</div>';
+      html2 += '<div class="join-apart">Not much of a renter? Stay part of the shop with Admit One.</div>';
     }
-    html2 += '<div class="acct-row" style="padding:12px 0;">' +
-      '<div class="acct-row-main"><span class="acct-row-lbl">' + esc(tierName_(t)) + '</span>' +
-      '<span class="acct-row-val">' + money(info.price_cents) + '/month plus tax</span></div>' +
-      '<div class="acct-row-sub">' + tierPerksText_(info, t) +
-        // founding_price rides each tier (Admit One never has one);
-        // an older backend without it falls back to the phase.
-        ((info.founding_price !== undefined ? info.founding_price : a.phase === 'founding') ? ' &middot; founding member price, locked in for your first year' : '') +
-        (t === 'supporting_cast' ? '<br>Back the shop. Your seat at every movie night.' : '') + '</div>' +
+    // The same perk text as the member's Includes line, split into a list.
+    var perks = tierPerksText_(info, t).split(' &middot; ');
+    // founding_price rides each tier (Admit One never has one); an older
+    // backend without it falls back to the phase.
+    var founding = info.founding_price !== undefined ? info.founding_price : a.phase === 'founding';
+    var cls = t === 'double_feature' ? 'double' : t === 'supporting_cast' ? 'admit' : 'matinee';
+    html2 += '<div class="join-tier ' + cls + '">' +
+      '<div class="join-head"><span class="join-name">' + esc(tierName_(t)) + '</span>' +
+      '<span class="join-price"><b>' + money(info.price_cents) + '</b><span>/month plus tax</span></span></div>' +
+      (founding ? '<div class="join-badge">founding member price, locked in for your first year</div>' : '') +
+      (t === 'supporting_cast' ? '<div class="join-tag">Back the shop. Your seat at every movie night.</div>' : '') +
+      '<ul class="join-perks">' + perks.map(function(p) { return '<li>' + p + '</li>'; }).join('') + '</ul>' +
       (open
-        ? '<button class="btn-primary" style="width:100%;margin:10px 0 0;" data-tier="' + t + '" onclick="goJoinMembership(this)">JOIN ' + esc(tierName_(t).toUpperCase()) + '</button>'
-        : '<div class="acct-row-sub" style="padding-top:8px;color:var(--warning);">Full right now.</div>') +
+        ? '<button class="join-btn" data-tier="' + t + '" onclick="goJoinMembership(this)">JOIN ' + esc(tierName_(t).toUpperCase()) + '</button>'
+        : '<div class="join-full">Full right now.</div>') +
       '</div>';
   });
-  html2 += '<div class="acct-row-sub" style="padding-top:8px;">Billed monthly to your card through Stripe. Cancel any time in Manage Membership.</div>' +
+  html2 += '<div class="join-foot">Billed monthly to your card through Stripe. Cancel any time in Manage Membership.</div>' +
     '<div id="membershipAlert"></div>';
   body.innerHTML = html2;
 }
