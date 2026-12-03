@@ -1,5 +1,7 @@
 # Backend Update — Pay-Per-Rental Launch (Redbox model)
 
+> **Not maintained after 2026-08-20.** Later backend changes (fee holds, memberships, the Vault, member emails, NOTIFY ME emails, birthday month) are documented in CLAUDE.md, each with its `BACKEND_VERSION`. Check `?action=ping` for the version actually deployed.
+
 This round adds the pay-per-rental system: `rent.html` (already on this site at
 `scifidojo.com/rent`), new backend actions, two new sheet tabs, and four new
 Netlify functions that do all the Stripe work. The member app is untouched and
