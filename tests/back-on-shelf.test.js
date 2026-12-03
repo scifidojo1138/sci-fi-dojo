@@ -123,8 +123,13 @@ module.exports = () => suite('back on the shelf: NOTIFY ME emails and request al
 
     const charge = ctxWith({ item: out, rentals: [{ rental_id: 'R9', customer_id: 'CUS-0002', item_id: 'SFD-0100', status: 'return_pending',
       start_date: recent(3), return_date: recent(1), base_price: '3', base_paid_date: recent(3), extra_charged: '' }] });
+    let reads = 0;
+    const realRead = charge.sheetToObjects;
+    charge.sheetToObjects = (tab) => { if (tab === 'Requests') reads++; return realRead(tab); };
     charge.doRentChargeRecorded({ rental_id: 'R9', amount_cents: 0, close: true });
-    t.eq('charge & close puts it back and emails', toRita(charge).length, 1);
+    t.eq('charge & close puts it back but sends nothing (a 10s money call)', [charge.__store.Catalog[0].status, toRita(charge).length, reads], ['available', 0, 0]);
+    charge.sendRentalReminders();
+    t.eq('  ...the next daily run sends it', toRita(charge).length, 1);
     const still = ctxWith({ item: out, rentals: [{ rental_id: 'R9', customer_id: 'CUS-0002', item_id: 'SFD-0100', status: 'active',
       start_date: recent(10), base_price: '3', base_paid_date: recent(10), extra_charged: '' }] });
     still.doRentChargeRecorded({ rental_id: 'R9', amount_cents: 100 });

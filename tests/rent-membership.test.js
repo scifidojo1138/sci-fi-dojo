@@ -175,7 +175,7 @@ module.exports = () => suite('rent.html: memberships', (t) => {
     r.ctx.renderMembershipCard();
     const c = text(r.els.membershipBody.innerHTML);
     t.ok('a member sees their tier and founding status', /Matinee/.test(c) && /Founding member/.test(c));
-    t.ok('  ...what it includes', /3 discs at a time · 1 free rental out at once, kept up to 30 days · \$0\.50 off every other rental · member events/.test(c));
+    t.ok('  ...what it includes', /3 discs at a time\s*1 free rental out at once, kept up to 30 days\s*\$0\.50 off every other rental\s*member events/.test(c) && /<li>/.test(r.els.membershipBody.innerHTML));
     t.ok('  ...and a Double Feature member is told about the guest', /member events plus a guest/.test(text((() => { const d = rig(Object.assign({}, MATINEE, { tier: 'double_feature', slots: 4, free_slots: 2, discount_cents: 100 })); d.ctx.renderMembershipCard(); return d.els.membershipBody.innerHTML; })())));
     t.ok('  ...and MANAGE MEMBERSHIP', /MANAGE MEMBERSHIP/.test(c));
     t.ok('  ...and how member events work (RSVP by replying)', /Member events are announced by email\. Reply to the invite to RSVP\./.test(c));
