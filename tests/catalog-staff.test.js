@@ -19,6 +19,11 @@ module.exports = () => suite('catalog: quick-receive, label printer, staff paylo
     t.eq('in_rotation is a real boolean', res.catalog[0].in_rotation, true);
     t.eq('barcode passes through', res.catalog[0].barcode, '012345678905');
     t.eq('label_printed_at passes through', res.catalog[0].label_printed_at, '2026-07-30T10:00:00.000Z');
+    t.eq('collection passes through as typed (the label printer prints Vault titles in gold)',
+      withPin(makeSandbox({ Catalog: [{ item_id: 'V', in_rotation: 'TRUE', collection: 'vault' },
+        { item_id: 'G', in_rotation: 'TRUE', collection: 'general' }] })).getCatalogStaff().catalog.map((i) => i.collection),
+      ['vault', 'general']);
+    t.eq('  ...and is "" when blank, never undefined', res.catalog[1].collection, '');
     t.eq('unset fields are "" not undefined',
       [res.catalog[1].barcode, res.catalog[1].label_printed_at], ['', '']);
     t.eq('default hides out-of-rotation items', ctx.getCatalogStaff().catalog.length, 1);
