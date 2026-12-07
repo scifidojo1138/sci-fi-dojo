@@ -86,6 +86,11 @@ h1 { font-size: 15px; letter-spacing: .18em; text-transform: uppercase; font-wei
   background: var(--white); color: var(--ink-mid); cursor: pointer;
 }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--white); border-color: var(--ink); }
+/* The Vault chip and header word share the cover badge's purple. */
+.vault-chip { border-color: #5b2a86; color: #5b2a86; }
+.vault-chip[aria-pressed="true"] { background: #5b2a86; color: #fff; border-color: #5b2a86; }
+.vault-word { display: inline-block; background: #5b2a86; color: #fff; font-size: 10px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; vertical-align: 1px; }
 .count { text-align: center; font-size: 12px; color: var(--ink-mid); margin-bottom: 20px; min-height: 18px; }
 
 /* Grid */
@@ -143,6 +148,7 @@ footer a { color: var(--ink-mid); }
     <a href="/"><img class="logo-img" src="logo.png" alt="Sci-Fi Dojo"></a>
     <h1>The Collection</h1>
     <p class="sub">Visit the shop to rent any title below. Rentals from $3 plus tax, 7 days.</p>
+    <p class="sub vault-note">Titles marked <span class="vault-word">Vault</span> are members only, for Matinee and Double Feature members.</p>
     <p class="where">Inside <strong>Vintage On Ninth</strong>, <a class="map-link" href="https://maps.app.goo.gl/3rSL6R9sza6yX6Cw9" target="_blank" rel="noopener">903 Main Street, Belmar, NJ</a><br>
       Thursday, Friday &amp; Sunday, 12&ndash;5pm<br>
       Saturday, 11am&ndash;5pm</p>
@@ -152,6 +158,7 @@ footer a { color: var(--ink-mid); }
     <input id="q" type="search" placeholder="Search by title..." autocomplete="off" aria-label="Search the collection">
     <div class="filters" id="formatFilters"></div>
     <div class="filters" id="genreFilters"></div>
+    <div class="filters" id="vaultFilter" role="group" aria-label="The Vault"></div>
     <div class="filters" id="sortChips" role="group" aria-label="Sort"></div>
   </div>
 
@@ -159,17 +166,17 @@ footer a { color: var(--ink-mid); }
   <div class="grid" id="grid"></div>
   <div class="msg" id="msg">Loading the collection...</div>
 
-  <!-- v2026.12.02 -->
+  <!-- v2026.12.07 -->
   <footer>
     <a href="/">Home</a> &middot; <a href="/rent">My Account</a> &middot; <a href="/terms">Terms</a><br>
-    v2026.12.02
+    v2026.12.07
   </footer>
 </div>
 
 <script>
 (function () {
   var ENDPOINT = 'https://script.google.com/macros/s/AKfycby7PvoGckOSEuE_qBR0Rl12sudFnjnf5rT4rNu0kUSJ_lmFVvAbjBBo5DdlVfNZpnwjDQ/exec?action=public_catalog';
-  var ALL = [], fmt = '', genre = '', q = '', sort = 'az';
+  var ALL = [], fmt = '', genre = '', q = '', sort = 'az', vaultOnly = false;
   // New arrivals: `added` is the shop-local YYYY-MM-DD a disc reached the
   // shelf (omitted when unknown). Compared as strings, never parsed into a
   // Date, which would read a bare date as UTC midnight and flip a day early.
@@ -205,6 +212,7 @@ footer a { color: var(--ink-mid); }
   function visible() {
     var needle = q.trim().toLowerCase();
     return ALL.filter(function (it) {
+      if (vaultOnly && !it.vault) return false;
       if (fmt && it.format !== fmt) return false;
       if (genre && !(it.genre || []).some(function (g) { return g === genre; })) return false;
       if (needle && it.title.toLowerCase().indexOf(needle) === -1) return false;
@@ -266,7 +274,25 @@ footer a { color: var(--ink-mid); }
     }).sort();
     chips(document.getElementById('genreFilters'), common,
       genre, function (v) { genre = v; buildFilters(); render(); }, 'All genres');
+    buildVault();
     buildSort();
+  }
+
+  // The Vault (2026-12-07): a chip to show only Vault titles. Hidden when
+  // the feed has none (or an older backend sends no flag).
+  function buildVault() {
+    var el = document.getElementById('vaultFilter');
+    el.innerHTML = '';
+    if (!ALL.some(function (it) { return it.vault; })) { vaultOnly = false; return; }
+    [[false, 'All titles'], [true, 'The Vault']].forEach(function (o) {
+      var b = document.createElement('button');
+      b.className = 'chip' + (o[0] ? ' vault-chip' : '');
+      b.type = 'button';
+      b.textContent = o[1];
+      b.setAttribute('aria-pressed', vaultOnly === o[0] ? 'true' : 'false');
+      b.addEventListener('click', function () { vaultOnly = o[0]; buildVault(); render(); });
+      el.appendChild(b);
+    });
   }
 
   function buildSort() {

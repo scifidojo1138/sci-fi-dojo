@@ -33,6 +33,9 @@ module.exports = async () => {
   const col = loadPage(COLLECTION, '', {
     fetch: () => Promise.resolve({ json: () => Promise.resolve({ ok: true, catalog: publicItems }) }),
   });
+  const colNoVault = loadPage(COLLECTION, '', {
+    fetch: () => Promise.resolve({ json: () => Promise.resolve({ ok: true, catalog: publicItems.filter((i) => !i.vault) }) }),
+  });
   for (let i = 0; i < 10; i++) await Promise.resolve();
 
   return suite('new arrivals: Newest sort and NEW tag', (t) => {
@@ -196,6 +199,20 @@ module.exports = async () => {
       t.ok('  ...alongside Out when it is rented', /class="out"/.test(cardFor('SFD-1229')) && /class="new"/.test(cardFor('SFD-1229')));
       t.ok('a disc added 40 days ago does not', !/class="new"/.test(cardFor('SFD-0500')));
       t.ok('an undated disc does not', !/class="new"/.test(cardFor('SFD-0001')));
+
+      // The Vault filter (2026-12-07).
+      const vchips = col.els.vaultFilter.children;
+      t.eq('a Vault filter row is offered', vchips.map((c) => c.textContent), ['All titles', 'The Vault']);
+      t.eq('  ...with All titles selected', vchips.map((c) => c.getAttribute('aria-pressed')), ['true', 'false']);
+      vchips[1].__click();
+      t.eq('The Vault shows only Vault titles', gridOrder(), ['SFD-0500']);
+      t.eq('  ...and is now the selected chip', col.els.vaultFilter.children.map((c) => c.getAttribute('aria-pressed')), ['false', 'true']);
+      col.els.vaultFilter.children[0].__click();
+      t.eq('All titles brings everything back', gridOrder().length, 5);
+      t.eq('no Vault titles in the feed: no Vault row', colNoVault.els.vaultFilter.children.length, 0);
+      const html = require('fs').readFileSync(COLLECTION, 'utf8');
+      t.ok('the header says Vault titles are members only',
+        /Titles marked <span class="vault-word">Vault<\/span> are members only, for Matinee and Double Feature members\./.test(html));
       t.ok('a Vault title is marked members only', /class="vault">Vault &middot; Members only</.test(cardFor('SFD-0500')));
       t.ok('  ...and a general one is not', !/class="vault"/.test(cardFor('SFD-0010')));
     });

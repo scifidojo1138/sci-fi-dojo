@@ -47,7 +47,7 @@ module.exports = () => suite('back on the shelf: NOTIFY ME emails and request al
     t.eq('the disc is back: one email to the customer who asked', [res.sent, toRita(ctx).length], [1, 1]);
     t.eq('  ...subject names the title', m.subject, 'Solaris is back on the shelf');
     t.ok('  ...says first come, first served', /first come, first served/.test(m.body));
-    t.ok('  ...with the account link and the shop hours', /scifidojo\.com\/rent\?token=cus_tok/.test(m.body) && /Thursday to Sunday, 12 to 5/.test(m.body));
+    t.ok('  ...with the account link and the shop hours', /scifidojo\.com\/rent\?token=cus_tok/.test(m.body) && /Thursday, Friday and Sunday, 12 to 5pm; Saturday, 11am to 5pm/.test(m.body));
     t.ok('  ...no dash, no staff, no late fee', !/[–—]|staff|counter|late fee/i.test(m.subject + m.body));
     t.ok('  ...logged under the lock', (ctx.__store['Email Log'] || []).length === 1 &&
       ctx.__store['Email Log'][0].email_type === 'back_on_shelf' && ctx.__log.appendsWhileUnlocked === 0);
