@@ -166,10 +166,10 @@ footer a { color: var(--ink-mid); }
   <div class="grid" id="grid"></div>
   <div class="msg" id="msg">Loading the collection...</div>
 
-  <!-- v2026.12.07 -->
+  <!-- v2026.12.08 -->
   <footer>
     <a href="/">Home</a> &middot; <a href="/rent">My Account</a> &middot; <a href="/terms">Terms</a><br>
-    v2026.12.07
+    v2026.12.08
   </footer>
 </div>
 
@@ -177,6 +177,8 @@ footer a { color: var(--ink-mid); }
 (function () {
   var ENDPOINT = 'https://script.google.com/macros/s/AKfycby7PvoGckOSEuE_qBR0Rl12sudFnjnf5rT4rNu0kUSJ_lmFVvAbjBBo5DdlVfNZpnwjDQ/exec?action=public_catalog';
   var ALL = [], fmt = '', genre = '', q = '', sort = 'az', vaultOnly = false;
+  // /collection?vault=1 opens on the Vault filter (linked from /members).
+  try { vaultOnly = new URLSearchParams(location.search).get('vault') === '1'; } catch (e) {}
   // New arrivals: `added` is the shop-local YYYY-MM-DD a disc reached the
   // shelf (omitted when unknown). Compared as strings, never parsed into a
   // Date, which would read a bare date as UTC midnight and flip a day early.
