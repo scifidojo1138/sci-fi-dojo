@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/x-icon" href="favicon-member-favicon.ico">
+<link rel="icon" type="image/png" sizes="96x96" href="favicon-member-favicon-96x96.png">
+<link rel="icon" type="image/svg+xml" href="favicon-member-favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="favicon-member-apple-touch-icon.png">
+<title>Memberships | Sci-Fi Dojo</title>
+<meta name="description" content="Sci-Fi Dojo memberships in Belmar, NJ: free rentals every month, the members-only Vault, screenings and meetups. Matinee, Double Feature and Admit One.">
+<link rel="canonical" href="https://scifidojo.com/members">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sci-Fi Dojo">
+<meta property="og:title" content="Join the Dojo: Sci-Fi Dojo Memberships">
+<meta property="og:description" content="Free rentals every month, the members-only Vault, screenings and meetups. Matinee, Double Feature and Admit One.">
+<meta property="og:url" content="https://scifidojo.com/members">
+<meta property="og:image" content="https://scifidojo.com/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sci-Fi Dojo, The Return of Movie Night">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Join the Dojo: Sci-Fi Dojo Memberships">
+<meta name="twitter:description" content="Free rentals every month, the members-only Vault, screenings and meetups.">
+<meta name="twitter:image" content="https://scifidojo.com/og-image.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap" rel="stylesheet">
+<!-- Styled after the December 2026 launch email: white page, Orbitron
+     headings, orange section labels, tier panels with the email's colour
+     bars (Matinee cyan, Double Feature orange, Admit One a plain outline,
+     always last and set apart). Same white storefront look as / and
+     /collection, not the dark app palette.
+
+     The copy is static so it reads without JS and search engines can see
+     it. A small script then asks the public membership_availability
+     action for the live prices and which tiers are open, so a price
+     change in Settings or a sold-out tier never leaves this page wrong.
+     If that call fails, the static copy stands. -->
+<style>
+:root {
+  --bg:      #f4f5f7;
+  --white:   #ffffff;
+  --panel:   #f7f8fa;
+  --line:    #e3e6ea;
+  --cyan:    #00d4ff;
+  --orange:  #ff6b35;
+  --vault:   #5b2a86;
+  --ink:     #14181f;
+  --ink-mid: #5f5e5a;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  padding: 24px 12px;
+}
+.wrap { max-width: 600px; margin: 0 auto; background: var(--white); }
+.inner { padding: 36px 32px 8px; }
+@media (max-width: 620px) { .inner { padding: 28px 20px 8px; } }
+
+.logo { display:block; width:100%; max-width:360px; height:auto; margin:0 auto; }
+.divider { width:44px; height:3px; background:var(--orange); margin:22px auto 24px; border-radius:2px; }
+
+h1 {
+  font-family: 'Orbitron', Arial, sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 3px;
+  text-align: center;
+  margin-bottom: 14px;
+}
+.lede { text-align:center; margin-bottom: 8px; }
+
+h2 {
+  font-family: 'Orbitron', Arial, sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: var(--orange);
+  margin: 32px 0 8px;
+}
+p { margin-bottom: 10px; }
+ul { padding-left: 20px; margin-bottom: 10px; }
+li { margin-bottom: 4px; }
+a { color: var(--ink); text-underline-offset: 3px; }
+
+.panel { display:flex; background:var(--panel); margin-bottom:10px; }
+.panel .bar { flex:0 0 5px; background:var(--cyan); }
+.panel .body { padding:14px 18px; font-size:15px; flex:1; min-width:0; }
+.panel.double .bar { background:var(--orange); }
+.panel.admit { background:var(--white); border:1px solid var(--line); }
+.panel.admit .bar { display:none; }
+.panel ul { margin-bottom: 8px; }
+
+.tier-name {
+  font-family: 'Orbitron', Arial, sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 2px;
+  margin-bottom: 2px;
+}
+.tier-price { font-weight:700; margin-bottom:6px; }
+.tier-note { font-size:14px; color:var(--ink-mid); }
+.tier-full {
+  display:none;
+  font-size:13px;
+  font-weight:700;
+  color:var(--orange);
+  margin-bottom:6px;
+}
+.panel.full .tier-full { display:block; }
+
+.admit-intro { margin-top: 24px; }
+
+.vault-link {
+  display:inline-block;
+  margin-top:4px;
+  font-weight:700;
+  color:var(--vault);
+  text-decoration-color: var(--vault);
+}
+
+.steps { list-style:none; padding:0; counter-reset: step; }
+.steps li {
+  position:relative;
+  padding-left:44px;
+  margin-bottom:16px;
+  counter-increment: step;
+}
+.steps li::before {
+  content: counter(step);
+  position:absolute; left:0; top:0;
+  width:30px; height:30px; border-radius:50%;
+  background: var(--ink); color: var(--white);
+  font-family: 'Orbitron', Arial, sans-serif; font-weight:700; font-size:13px;
+  display:flex; align-items:center; justify-content:center;
+}
+.steps .step-title { display:block; font-weight:700; }
+
+.fine { font-size:13px; color:var(--ink-mid); }
+
+.cta { text-align:center; padding: 20px 0 28px; }
+.btn {
+  display:inline-block;
+  padding:14px 34px;
+  font-family:'Orbitron', Arial, sans-serif;
+  font-weight:700;
+  font-size:13px;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  color:var(--white);
+  background:var(--ink);
+  text-decoration:none;
+  border-radius:30px;
+}
+.btn:hover { opacity:.92; }
+.cta .sub { font-size:14px; color:var(--ink-mid); margin-top:12px; }
+
+footer {
+  background: var(--ink);
+  color: #c9ced6;
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: center;
+  padding: 24px 32px;
+}
+footer a { color: var(--white); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="inner">
+  <a href="/"><img class="logo" src="logo.png" alt="Sci-Fi Dojo, The Return of Movie Night"></a>
+  <div class="divider"></div>
+
+  <h1>JOIN THE DOJO</h1>
+  <p class="lede">Monthly memberships for the people keeping movie night alive in Belmar. Free rentals, the Vault, and a seat at every member event.</p>
+
+  <h2>THE VAULT</h2>
+  <p>A locked cabinet of new releases, boutique editions and rare finds, just for Matinee and Double Feature members. Your free rental can be any Vault title.</p>
+  <a class="vault-link" href="/collection?vault=1">See what is in the Vault</a>
+
+  <h2>EVERY MEMBER GETS</h2>
+  <div class="panel"><div class="bar"></div><div class="body">
+    <ul>
+      <li>A monthly members-only screening at Vintage On Ninth, with snacks and drinks on us.</li>
+      <li>A monthly hangout nearby, like trivia, coffee, or whatever we dream up next.</li>
+      <li>A monthly members email with movie news, trivia and event RSVPs.</li>
+      <li>A vote on what we add to the shelves next.</li>
+      <li>A free popcorn and candy in your birthday month. Grab them off the snack shelf and tag @scifi_dojo with your movie night pick.</li>
+    </ul>
+  </div></div>
+
+  <h2>THE MEMBERSHIPS</h2>
+
+  <div class="panel" data-tier="matinee"><div class="bar"></div><div class="body">
+    <div class="tier-name">MATINEE</div>
+    <div class="tier-price"><span class="price">$8</span> a month<span class="founding"> founding rate</span>*</div>
+    <div class="tier-full">Sign-ups are full right now.</div>
+    <ul>
+      <li>1 free rental out at a time</li>
+      <li>The Vault code</li>
+      <li>50 cents off extra rentals</li>
+    </ul>
+    <div class="tier-note">Swap weekly and that is about $12 in rentals for <span class="price">$8</span>, or more if you come in more often.</div>
+  </div></div>
+
+  <div class="panel double" data-tier="double_feature"><div class="bar"></div><div class="body">
+    <div class="tier-name">DOUBLE FEATURE</div>
+    <div class="tier-price"><span class="price">$14</span> a month<span class="founding"> founding rate</span>*</div>
+    <div class="tier-full">Sign-ups are full right now.</div>
+    <ul>
+      <li>2 free rentals out at a time</li>
+      <li>The Vault code</li>
+      <li>$1 off extra rentals</li>
+      <li>A plus one at every movie screening</li>
+    </ul>
+    <div class="tier-note">Swap both weekly and that is about $24 in rentals for <span class="price">$14</span>, or more if you come in more often.</div>
+  </div></div>
+
+  <p class="admit-intro">Not much of a renter? Stay part of the shop with Admit One.</p>
+  <div class="panel admit" data-tier="supporting_cast"><div class="bar"></div><div class="body">
+    <div class="tier-name">ADMIT ONE</div>
+    <div class="tier-price"><span class="price">$4</span> a month*</div>
+    <div class="tier-full">Sign-ups are full right now.</div>
+    <p>Love what we are building? Join in on the events and help keep physical media alive in Belmar.</p>
+    <ul>
+      <li>Every screening and hangout</li>
+      <li>50 cents off every rental</li>
+    </ul>
+    <div class="tier-note">Want free rentals and the Vault? Those come with Matinee and Double Feature.</div>
+  </div></div>
+
+  <div id="foundingSection">
+    <h2>FOUNDING MEMBERS</h2>
+    <ul>
+      <li>Join by December 31 and get a new founding member card.</li>
+      <li>Matinee and Double Feature founders lock in their rate for the first year, saving $12 or $24.</li>
+      <li>Only 10 Matinee and 5 Double Feature founding spots.</li>
+    </ul>
+  </div>
+
+  <h2>HOW TO JOIN</h2>
+  <ol class="steps">
+    <li><span class="step-title">Get your free SFD account.</span>
+      Tap Join now below, or scan the QR code at the shop. It takes a minute: your name, email and phone. Already have one? Skip ahead.</li>
+    <li><span class="step-title">Open your account.</span>
+      Scan the QR on your SFD card or use the link we emailed you, then tap <strong>Account</strong>.</li>
+    <li><span class="step-title">Pick your seat.</span>
+      Choose Matinee, Double Feature or Admit One and check out securely with Stripe.</li>
+    <li><span class="step-title">Come rent.</span>
+      Scan a disc like always. Your free rental is applied automatically, and Matinee and Double Feature members see the Vault code on the Rent screen.</li>
+  </ol>
+
+  <p class="fine">*Plus New Jersey sales tax, billed monthly. Free rentals are yours for 30 days, then $5 a week until returned. Cancel anytime, or pause for 1 to 3 months once your rentals are back. Full details in the <a href="/terms">rental terms</a>.</p>
+
+  <div class="cta">
+    <a class="btn" href="/rent">Join now</a>
+    <p class="sub">Questions? Email <a href="mailto:scifidojo@aol.com">scifidojo@aol.com</a></p>
+  </div>
+</div>
+
+<footer>
+  Sci-Fi Dojo, inside Vintage On Ninth, 903 Main Street, Belmar, NJ<br>
+  Thursday, Friday &amp; Sunday, 12&ndash;5pm. Saturday, 11am&ndash;5pm.<br>
+  <a href="/">Home</a> &nbsp;|&nbsp; <a href="/collection">Collection</a> &nbsp;|&nbsp; <a href="https://www.instagram.com/scifi_dojo" target="_blank" rel="noopener">Instagram</a> &nbsp;|&nbsp; <a href="/terms">Terms</a><br>
+  <!-- Bump this version on every edit (no build step). -->
+  v2026.12.08
+</footer>
+</div>
+
+<script>
+// Live prices and open/full from the public membership_availability
+// action (no key, cached 2 minutes server-side). Never counts: the
+// backend only says open or closed per tier. Any failure leaves the
+// static copy as it is.
+(function () {
+  var ENDPOINT = 'https://script.google.com/macros/s/AKfycby7PvoGckOSEuE_qBR0Rl12sudFnjnf5rT4rNu0kUSJ_lmFVvAbjBBo5DdlVfNZpnwjDQ/exec?action=membership_availability';
+  var FOUNDING_END = '2026-12-31';   // last day founding prices are offered
+
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function dollars(c) {
+    return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+  }
+  function hideFounding() {
+    var s = document.getElementById('foundingSection');
+    if (s) s.style.display = 'none';
+  }
+
+  // Past the founding window the section is stale even if the call fails.
+  if (today() > FOUNDING_END) hideFounding();
+
+  function apply(data) {
+    if (!data || data.ok !== true || !data.tiers) return;
+    if (data.phase && data.phase !== 'founding') hideFounding();
+    var panels = document.querySelectorAll('[data-tier]');
+    Array.prototype.forEach.call(panels, function (panel) {
+      var key = panel.getAttribute('data-tier');
+      var t = data.tiers[key];
+      if (!t) return;
+      if (typeof t.price_cents === 'number' && t.price_cents > 0) {
+        Array.prototype.forEach.call(panel.querySelectorAll('.price'), function (p) {
+          p.textContent = dollars(t.price_cents);
+        });
+      }
+      var f = panel.querySelector('.founding');
+      if (f && t.founding_price === false) f.style.display = 'none';
+      panel.classList.toggle('full', data[key] === 'closed');
+    });
+  }
+
+  try {
+    fetch(ENDPOINT).then(function (r) { return r.json(); }).then(apply).catch(function () {});
+  } catch (e) {}
+
+  // Exposed for the test suite only.
+  window.__membersApply = apply;
+})();
+</script>
+</body>
+</html>

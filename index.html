@@ -238,7 +238,10 @@ body {
 /* Same pill as the Instagram CTA, just carrying its own bottom margin so
    the gap above the photo carousel stays what it was before this became
    a button. */
-.btn-collection { margin-bottom: 40px; }
+.btn-collection { margin-bottom: 12px; }
+/* Memberships (2026-12-08): an outline pill under the collection button,
+   so the two read as a pair and the gap above the carousel is unchanged. */
+.btn-members { margin-bottom: 40px; background: var(--white); color: var(--ink); border: 1px solid var(--ink); }
 
 .von-note {
   margin-top: 24px;
@@ -263,6 +266,7 @@ footer {
     <strong>Free account, no subscription. Rentals start at $3 plus tax for a full week.</strong></p>
 
   <a class="btn btn-collection" href="/collection">Browse the Collection</a>
+  <a class="btn btn-members" href="/members">Memberships</a>
 
   <div id="gallery-mount"></div>
 
@@ -279,8 +283,8 @@ footer {
 
   <p class="von-note">For additional hours &amp; events, check out <a href="https://www.instagram.com/vintageonninth/" target="_blank" rel="noopener">Vintage On Ninth on Instagram</a>.</p>
 
-  <!-- v2026.08.15 -->
-  <footer>v2026.08.15</footer>
+  <!-- v2026.12.08 -->
+  <footer>v2026.12.08</footer>
 </div>
 
 <script>
