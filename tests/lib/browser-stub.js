@@ -7,7 +7,8 @@
 const fs=require('fs'), vm=require('vm');
 function loadPage(path, search, opts) {
 opts = opts || {};
-const re=/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g;
+// Skips src= scripts and JSON-LD data blocks (not code).
+const re=/<script(?![^>]*(?:src=|application\/ld\+json))[^>]*>([\s\S]*?)<\/script>/g;
 const html=fs.readFileSync(path,'utf8');
 let m, blocks=[]; while((m=re.exec(html))) blocks.push(m[1]);
 
@@ -48,6 +49,9 @@ const ctx={console,document:doc,
   matchMedia:()=>({matches:false,addEventListener(){}}),Promise,JSON,Math,Date,
   encodeURIComponent,decodeURIComponent,parseInt,parseFloat,isNaN,String,Number,Object,Array,RegExp,Error};
 ctx.__timers=(on)=>{timersOn=!!on;};
+// Images never load here: setting src fires onerror, so a page that probes
+// for photos (the landing page carousel) simply finds none.
+ctx.Image=function(){ const self=this; Object.defineProperty(this,'src',{set(){ setImmediate(()=>{ if(self.onerror) self.onerror(); }); }}); };
 ctx.scrollTo=()=>{}; ctx.requestAnimationFrame=(f)=>f&&0; ctx.window=ctx; ctx.globalThis=ctx;
 vm.createContext(ctx);
 

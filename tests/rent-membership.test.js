@@ -197,13 +197,13 @@ module.exports = () => suite('rent.html: memberships', (t) => {
     const c = text(r.els.membershipBody.innerHTML);
     t.ok('Admit One is offered last at $4, after Matinee and Double Feature', c.indexOf('Admit One$4/month') !== -1 &&
       c.indexOf('Matinee$8/month') < c.indexOf('Double Feature$14/month') && c.indexOf('Double Feature$14/month') < c.indexOf('Admit One$4'));
-    t.ok('  ...set apart under its own lead-in', /Not much of a renter\? Stay part of the shop with Admit One\./.test(c) &&
-      c.indexOf('Not much of a renter') > c.indexOf('JOIN DOUBLE FEATURE') && c.indexOf('Not much of a renter') < c.indexOf('Admit One$4'));
+    t.ok('  ...set apart under its own lead-in', /Here for the events\? Help keep physical media alive in Belmar with Admit One\./.test(c) &&
+      c.indexOf('Here for the events') > c.indexOf('JOIN DOUBLE FEATURE') && c.indexOf('Here for the events') < c.indexOf('Admit One$4'));
     t.ok('  ...and the intro calls Matinee and Double Feature the main memberships', /Matinee and Double Feature are the main memberships/.test(c));
     t.ok('  ...with JOIN ADMIT ONE', /JOIN ADMIT ONE/.test(c));
     t.ok('  ...and never the old name', !/Supporting Cast/i.test(c));
     const scLine = c.slice(c.indexOf('Admit One$'), c.indexOf('JOIN ADMIT ONE'));
-    t.ok('  ...no founding label on it, and its tagline', !/founding/.test(scLine) && /Back the shop\. Your seat at every movie night\./.test(scLine));
+    t.ok('  ...no founding label on it, and its tagline', !/founding/.test(scLine) && /Member-only event access, and your support keeps physical media alive in Belmar\./.test(scLine));
     t.ok('a free account sees both tiers with their prices', /Matinee\$8\/month/.test(c) && /Double Feature\$14\/month/.test(c));
     t.ok('  ...each labelled plus tax', /Admit One\$4\/month plus tax/.test(c) && /Matinee\$8\/month plus tax/.test(c) && /Double Feature\$14\/month plus tax/.test(c));
     t.ok('  ...the founding label', /founding member price, locked in for your first year/.test(c));

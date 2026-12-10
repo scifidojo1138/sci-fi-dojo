@@ -238,10 +238,17 @@ body {
 /* Same pill as the Instagram CTA, just carrying its own bottom margin so
    the gap above the photo carousel stays what it was before this became
    a button. */
-.btn-collection { margin-bottom: 12px; }
-/* Memberships (2026-12-08): an outline pill under the collection button,
-   so the two read as a pair and the gap above the carousel is unchanged. */
-.btn-members { margin-bottom: 40px; background: var(--white); color: var(--ink); border: 1px solid var(--ink); }
+.btn-collection { margin-bottom: 36px; }
+/* Memberships (2026-12-10): its own short block under the collection
+   button, with an outline pill so the two buttons stay distinct. */
+.members-block { margin-bottom: 40px; }
+.members-block .desc { margin-bottom: 8px; }
+.founding-note { font-size: 13px; color: var(--ink); margin: 0 auto 18px; }
+.founding-note::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--orange); margin-right: 8px; vertical-align: 1px; }
+.btn-members { background: var(--white); color: var(--ink); border: 1px solid var(--ink); }
+.admit-note { font-size: 12px; color: var(--ink-mid); line-height: 1.6; max-width: 360px; margin: 16px auto 0; }
+.admit-note strong { color: var(--ink); }
 
 .von-note {
   margin-top: 24px;
@@ -266,7 +273,17 @@ footer {
     <strong>Free account, no subscription. Rentals start at $3 plus tax for a full week.</strong></p>
 
   <a class="btn btn-collection" href="/collection">Browse the Collection</a>
-  <a class="btn btn-members" href="/members">Memberships</a>
+
+  <!-- Memberships (2026-12-10): what you get, in two lines, then the way
+       in. The founding line removes itself after 2026-12-31 (script at the
+       bottom), so it never advertises a price that is gone. -->
+  <div class="members-block">
+    <div class="section-label">Memberships</div>
+    <p class="desc"><strong>Matinee, <span id="matineePrice">$8</span> a month.</strong> A free rental out at a time, the members-only Vault, and member-only screenings and meetups.</p>
+    <p class="founding-note" id="foundingNote">Founding prices end December 31. Limited spots.</p>
+    <a class="btn btn-members" href="/members">See Memberships</a>
+    <p class="admit-note">Here for the events? <strong>Admit One</strong> is member-only event access that helps keep physical media alive in Belmar.</p>
+  </div>
 
   <div id="gallery-mount"></div>
 
@@ -283,11 +300,35 @@ footer {
 
   <p class="von-note">For additional hours &amp; events, check out <a href="https://www.instagram.com/vintageonninth/" target="_blank" rel="noopener">Vintage On Ninth on Instagram</a>.</p>
 
-  <!-- v2026.12.08 -->
-  <footer>v2026.12.08</footer>
+  <!-- v2026.12.10 -->
+  <footer>v2026.12.10</footer>
 </div>
 
 <script>
+// Founding prices are offered through 2026-12-31 (shop-local day). The
+// Matinee price then reads the live one from the public
+// membership_availability action; the static $8 (or $9 after the 31st,
+// the standard price) stands if that call fails.
+(function () {
+  var d = new Date();
+  var today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  var el = document.getElementById('foundingNote');
+  var price = document.getElementById('matineePrice');
+  if (today > '2026-12-31') {
+    if (el) el.style.display = 'none';
+    if (price) price.textContent = '$9';
+  }
+  try {
+    fetch('https://script.google.com/macros/s/AKfycby7PvoGckOSEuE_qBR0Rl12sudFnjnf5rT4rNu0kUSJ_lmFVvAbjBBo5DdlVfNZpnwjDQ/exec?action=membership_availability')
+      .then(function (r) { return r.json(); })
+      .then(function (a) {
+        var c = a && a.ok && a.tiers && a.tiers.matinee && a.tiers.matinee.price_cents;
+        if (price && typeof c === 'number' && c > 0) price.textContent = '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+        if (el && a && a.ok && a.phase && a.phase !== 'founding') el.style.display = 'none';
+      }).catch(function () {});
+  } catch (e) {}
+})();
+
 // Photo carousel: probes gallery/1.jpg, gallery/2.jpg, ... up to
 // GALLERY_MAX and only renders slides for the ones that actually load
 // (see gallery/README.md). No matches -- e.g. the folder is still
