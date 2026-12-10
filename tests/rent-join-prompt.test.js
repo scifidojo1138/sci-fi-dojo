@@ -36,7 +36,7 @@ module.exports = async () => suite('rent.html: join prompt for non-members', asy
     await x.ctx.maybeShowJoinPrompt_('3');
     const c = text(x.el().innerHTML);
     t.ok('third rental this month: the prompt shows', /Sci-Fi Dojo memberships are open: Matinee, Double Feature and Admit One\. See Account to join\./.test(c));
-    t.ok('  ...with a button to Account', /SEE MEMBERSHIPS/.test(c) && /goAccount\(\)/.test(x.el().innerHTML));
+    t.ok('  ...with a button to Account', /SEE MEMBERSHIPS/.test(c) && /goMemberships\(\)/.test(x.el().innerHTML));
     t.ok('  ...no savings language, no staff', !/save|saving|cheaper|deal|staff|counter/i.test(c));
     x.el().innerHTML = '';
     await x.ctx.maybeShowJoinPrompt_('3');

@@ -27,10 +27,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap" rel="stylesheet">
 <!-- Styled after the December 2026 launch email: white page, Orbitron
-     headings, orange section labels, tier panels with the email's colour
-     bars (Matinee cyan, Double Feature orange, Admit One a plain outline,
-     always last and set apart). Same white storefront look as / and
-     /collection, not the dark app palette.
+     headings, orange section labels. One comparison table carries the
+     tiers (pared down 2026-12-10 from a panel per tier plus the table):
+     Matinee first and tagged START HERE, Admit One last and set apart.
+     Same white storefront look as / and /collection, not the dark app
+     palette.
 
      The copy is static so it reads without JS and search engines can see
      it. A small script then asks the public membership_availability
@@ -91,30 +92,7 @@ a { color: var(--ink); text-underline-offset: 3px; }
 .panel { display:flex; background:var(--panel); margin-bottom:10px; }
 .panel .bar { flex:0 0 5px; background:var(--cyan); }
 .panel .body { padding:14px 18px; font-size:15px; flex:1; min-width:0; }
-.panel.double .bar { background:var(--orange); }
-.panel.admit { background:var(--white); border:1px solid var(--line); }
-.panel.admit .bar { display:none; }
 .panel ul { margin-bottom: 8px; }
-
-.tier-name {
-  font-family: 'Orbitron', Arial, sans-serif;
-  font-weight: 700;
-  font-size: 15px;
-  letter-spacing: 2px;
-  margin-bottom: 2px;
-}
-.tier-price { font-weight:700; margin-bottom:6px; }
-.tier-note { font-size:14px; color:var(--ink-mid); }
-.tier-full {
-  display:none;
-  font-size:13px;
-  font-weight:700;
-  color:var(--orange);
-  margin-bottom:6px;
-}
-.panel.full .tier-full { display:block; }
-
-.admit-intro { margin-top: 24px; }
 
 .vault-link {
   display:inline-block;
@@ -159,6 +137,47 @@ a { color: var(--ink); text-underline-offset: 3px; }
 }
 .btn:hover { opacity:.92; }
 .cta .sub { font-size:14px; color:var(--ink-mid); margin-top:12px; }
+.cta.top { padding: 14px 0 4px; }
+
+/* At a glance (2026-12-10): one table so the tiers compare in a look.
+   Fits a phone: fixed layout, all five columns visible, cells wrap. */
+.compare-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; margin: 0 -4px 10px; }
+.compare { width:100%; table-layout:fixed; border-collapse:collapse; font-size:13px; line-height:1.35; }
+.compare th, .compare td { padding:9px 4px; text-align:center; border-bottom:1px solid var(--line); vertical-align:middle; overflow-wrap:anywhere; }
+.compare th:first-child { width:28%; }
+.compare thead th { overflow-wrap:normal; }
+.compare tbody th { font-family:inherit; font-size:12px; letter-spacing:0; font-weight:400; }
+@media (max-width: 420px) { .compare { font-size:12px; } .compare thead th { font-size:8.5px; letter-spacing:0; } }
+.compare th { font-family:'Orbitron', Arial, sans-serif; font-size:10px; letter-spacing:1px; font-weight:700; }
+.compare th:first-child, .compare td:first-child { text-align:left; color:var(--ink-mid); font-weight:400; }
+.compare th.c-mat { box-shadow: inset 0 3px 0 var(--cyan); }
+.compare th.c-dbl { box-shadow: inset 0 3px 0 var(--orange); }
+.compare td.no { color:#b6bcc6; }
+/* Matinee is the one to start with: a light cyan wash down its column. */
+.compare td.mat, .compare th.c-mat { background:rgba(0,212,255,.08); }
+/* Admit One sits last and reads differently: a dashed divider and a grey
+   wash, since it is event access and support, not a rental plan. */
+.compare td.adm, .compare th.c-adm { background:#f4f5f7; border-left:2px dashed #c9ced6; }
+.compare th.c-adm { color:var(--ink-mid); }
+.adm-tag { display:block; margin-top:3px; font-family:Helvetica, Arial, sans-serif; font-size:9px; letter-spacing:.5px; font-weight:700; color:var(--orange); }
+.compare-note { font-size:13px; color:var(--ink-mid); margin-top:4px; }
+.compare-value { font-size:14px; margin:6px 0 4px; }
+.mat-tag { display:block; margin:4px auto 0; max-width:100%; padding:2px 4px; border-radius:8px; background:var(--ink); color:var(--white);
+  font-family:Helvetica, Arial, sans-serif; font-size:8px; line-height:1.25; letter-spacing:0; font-weight:700; }
+.th-full { display:none; margin-top:3px; font-family:Helvetica, Arial, sans-serif; font-size:9px; font-weight:700; color:#b3261e; }
+.compare th.full .th-full { display:block; }
+.founding-line { font-size:14px; color:var(--ink); margin:14px auto 0; max-width:440px; }
+.founding-line::before { content:''; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--orange); margin-right:8px; vertical-align:1px; }
+.already { font-size:14px; color:var(--ink-mid); margin-top:-4px; }
+.compare-note strong { color:var(--ink); }
+
+/* FAQ: native details/summary, no script. */
+.faq details { border-bottom:1px solid var(--line); padding:10px 0; }
+.faq summary { cursor:pointer; font-weight:700; list-style:none; position:relative; padding-right:24px; }
+.faq summary::-webkit-details-marker { display:none; }
+.faq summary::after { content:'+'; position:absolute; right:0; top:0; color:var(--orange); font-weight:700; }
+.faq details[open] summary::after { content:'\2212'; }
+.faq details p { margin:8px 0 2px; font-size:15px; }
 
 footer {
   background: var(--ink);
@@ -178,88 +197,77 @@ footer a { color: var(--white); }
   <div class="divider"></div>
 
   <h1>JOIN THE DOJO</h1>
-  <p class="lede">Monthly memberships for the people keeping movie night alive in Belmar. Free rentals, the Vault, and a seat at every member event.</p>
+  <p class="lede">Free rentals, the Vault, and member-only screenings and meetups, every month.</p>
+  <div class="cta top">
+    <a class="btn" href="/rent?join=1">Join now</a>
+    <!-- Hidden once founding pricing ends (script below). -->
+    <p class="founding-line" id="foundingSection">Founding prices through December 31, locked in for your first year. Only 10 Matinee and 5 Double Feature spots.</p>
+  </div>
 
   <h2>THE VAULT</h2>
   <p>A locked cabinet of new releases, boutique editions and rare finds, just for Matinee and Double Feature members. Your free rental can be any Vault title.</p>
   <a class="vault-link" href="/collection?vault=1">See what is in the Vault</a>
 
+  <h2>THE MEMBERSHIPS</h2>
+  <div class="compare-wrap">
+    <table class="compare">
+      <thead><tr>
+        <th scope="col"></th>
+        <th scope="col">FREE<br>ACCOUNT</th>
+        <th scope="col" class="c-mat" data-tier="matinee">MATINEE<span class="mat-tag">START<br>HERE</span><span class="th-full">FULL</span></th>
+        <th scope="col" class="c-dbl" data-tier="double_feature">DOUBLE<br>FEATURE<span class="th-full">FULL</span></th>
+        <th scope="col" class="c-adm" data-tier="supporting_cast">ADMIT<br>ONE<span class="adm-tag">EVENTS ONLY</span><span class="th-full">FULL</span></th>
+      </tr></thead>
+      <tbody>
+        <tr><th scope="row">Monthly</th><td>Free</td><td class="mat"><span data-price-tier="matinee">$8</span>*</td><td><span data-price-tier="double_feature">$14</span>*</td><td class="adm"><span data-price-tier="supporting_cast">$4</span>*</td></tr>
+        <tr><th scope="row">Discs out at once</th><td>2</td><td class="mat">3</td><td>4</td><td class="adm">3</td></tr>
+        <tr><th scope="row">Free rentals out at once</th><td class="no">None</td><td class="mat">1</td><td>2</td><td class="adm no">None</td></tr>
+        <tr><th scope="row">Off other rentals</th><td class="no">None</td><td class="mat">50 cents</td><td>$1</td><td class="adm">50 cents</td></tr>
+        <tr><th scope="row">The Vault</th><td class="no">No</td><td class="mat">Yes</td><td>Yes</td><td class="adm no">No</td></tr>
+        <tr><th scope="row">Member-only screenings and hangouts</th><td class="no">No</td><td class="mat">Yes</td><td>Yes, plus a guest</td><td class="adm">Yes</td></tr>
+        <tr><th scope="row">Birthday popcorn and candy</th><td class="no">No</td><td class="mat">Yes</td><td>Yes</td><td class="adm">Yes</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="compare-value">Swap weekly and Matinee is about $12 in rentals for <span data-price-tier="matinee">$8</span>. Double Feature, about $24 for <span data-price-tier="double_feature">$14</span>.</p>
+  <p class="compare-note"><strong>Admit One</strong> is member-only event access that helps keep physical media alive in Belmar. It comes without free rentals or the Vault.</p>
+
   <h2>EVERY MEMBER GETS</h2>
   <div class="panel"><div class="bar"></div><div class="body">
     <ul>
       <li>A monthly members-only screening at Vintage On Ninth, with snacks and drinks on us.</li>
-      <li>A monthly hangout nearby, like trivia, coffee, or whatever we dream up next.</li>
-      <li>A monthly members email with movie news, trivia and event RSVPs.</li>
-      <li>A vote on what we add to the shelves next.</li>
-      <li>A free popcorn and candy in your birthday month. Grab them off the snack shelf and tag @scifi_dojo with your movie night pick.</li>
+      <li>A monthly hangout nearby, like trivia or coffee.</li>
+      <li>The members email, with event invites and a vote on what we add to the shelves next.</li>
     </ul>
   </div></div>
-
-  <h2>THE MEMBERSHIPS</h2>
-
-  <div class="panel" data-tier="matinee"><div class="bar"></div><div class="body">
-    <div class="tier-name">MATINEE</div>
-    <div class="tier-price"><span class="price">$8</span> a month<span class="founding"> founding rate</span>*</div>
-    <div class="tier-full">Sign-ups are full right now.</div>
-    <ul>
-      <li>1 free rental out at a time</li>
-      <li>The Vault code</li>
-      <li>50 cents off extra rentals</li>
-    </ul>
-    <div class="tier-note">Swap weekly and that is about $12 in rentals for <span class="price">$8</span>, or more if you come in more often.</div>
-  </div></div>
-
-  <div class="panel double" data-tier="double_feature"><div class="bar"></div><div class="body">
-    <div class="tier-name">DOUBLE FEATURE</div>
-    <div class="tier-price"><span class="price">$14</span> a month<span class="founding"> founding rate</span>*</div>
-    <div class="tier-full">Sign-ups are full right now.</div>
-    <ul>
-      <li>2 free rentals out at a time</li>
-      <li>The Vault code</li>
-      <li>$1 off extra rentals</li>
-      <li>A plus one at every movie screening</li>
-    </ul>
-    <div class="tier-note">Swap both weekly and that is about $24 in rentals for <span class="price">$14</span>, or more if you come in more often.</div>
-  </div></div>
-
-  <p class="admit-intro">Not much of a renter? Stay part of the shop with Admit One.</p>
-  <div class="panel admit" data-tier="supporting_cast"><div class="bar"></div><div class="body">
-    <div class="tier-name">ADMIT ONE</div>
-    <div class="tier-price"><span class="price">$4</span> a month*</div>
-    <div class="tier-full">Sign-ups are full right now.</div>
-    <p>Love what we are building? Join in on the events and help keep physical media alive in Belmar.</p>
-    <ul>
-      <li>Every screening and hangout</li>
-      <li>50 cents off every rental</li>
-    </ul>
-    <div class="tier-note">Want free rentals and the Vault? Those come with Matinee and Double Feature.</div>
-  </div></div>
-
-  <div id="foundingSection">
-    <h2>FOUNDING MEMBERS</h2>
-    <ul>
-      <li>Join by December 31 and get a new founding member card.</li>
-      <li>Matinee and Double Feature founders lock in their rate for the first year, saving $12 or $24.</li>
-      <li>Only 10 Matinee and 5 Double Feature founding spots.</li>
-    </ul>
-  </div>
 
   <h2>HOW TO JOIN</h2>
   <ol class="steps">
     <li><span class="step-title">Get your free SFD account.</span>
-      Tap Join now below, or scan the QR code at the shop. It takes a minute: your name, email and phone. Already have one? Skip ahead.</li>
-    <li><span class="step-title">Open your account.</span>
-      Scan the QR on your SFD card or use the link we emailed you, then tap <strong>Account</strong>.</li>
-    <li><span class="step-title">Pick your seat.</span>
-      Choose Matinee, Double Feature or Admit One and check out securely with Stripe.</li>
+      Tap Join now, or scan the QR code at the shop. Your name, email and phone.</li>
+    <li><span class="step-title">Pick your membership.</span>
+      Right after, tap <strong>See Memberships</strong>, choose one and pay with Stripe.</li>
     <li><span class="step-title">Come rent.</span>
-      Scan a disc like always. Your free rental is applied automatically, and Matinee and Double Feature members see the Vault code on the Rent screen.</li>
+      Scan a disc like always. Your free rental is applied automatically, and Matinee and Double Feature members find the Vault code on the Rent screen.</li>
   </ol>
+  <p class="already">Already have an account? Open it from your SFD card or the link we emailed you, then tap the <strong>Memberships</strong> strip on your home screen.</p>
+
+  <h2>QUESTIONS</h2>
+  <div class="faq">
+    <details><summary>Can I cancel or pause?</summary>
+      <p>Cancel any time from Manage Membership in your account. You can also pause for 1 to 3 months once your discs are back. The pause starts when your paid month ends, and your spot is kept.</p></details>
+    <details><summary>How long can I keep a free rental?</summary>
+      <p>Up to 30 days. After that it is $5 a week until it is back, never more than that disc's maximum charge.</p></details>
+    <details><summary>What happens to a free rental if my membership ends?</summary>
+      <p>Bring it back within 7 days. After that it is charged its maximum charge, less anything already paid, and it is yours to keep. Need more time? Email us and we will work it out.</p></details>
+    <details><summary>What if the Vault title I want is out?</summary>
+      <p>Tap NOTIFY ME on it in Browse and we will email you when it is back on the shelf.</p></details>
+  </div>
 
   <p class="fine">*Plus New Jersey sales tax, billed monthly. Free rentals are yours for 30 days, then $5 a week until returned. Cancel anytime, or pause for 1 to 3 months once your rentals are back. Full details in the <a href="/terms">rental terms</a>.</p>
 
   <div class="cta">
-    <a class="btn" href="/rent">Join now</a>
+    <a class="btn" href="/rent?join=1">Join now</a>
     <p class="sub">Questions? Email <a href="mailto:scifidojo@aol.com">scifidojo@aol.com</a></p>
   </div>
 </div>
@@ -269,7 +277,7 @@ footer a { color: var(--white); }
   Thursday, Friday &amp; Sunday, 12&ndash;5pm. Saturday, 11am&ndash;5pm.<br>
   <a href="/">Home</a> &nbsp;|&nbsp; <a href="/collection">Collection</a> &nbsp;|&nbsp; <a href="https://www.instagram.com/scifi_dojo" target="_blank" rel="noopener">Instagram</a> &nbsp;|&nbsp; <a href="/terms">Terms</a><br>
   <!-- Bump this version on every edit (no build step). -->
-  v2026.12.08
+  v2026.12.10
 </footer>
 </div>
 
@@ -300,19 +308,20 @@ footer a { color: var(--white); }
   function apply(data) {
     if (!data || data.ok !== true || !data.tiers) return;
     if (data.phase && data.phase !== 'founding') hideFounding();
-    var panels = document.querySelectorAll('[data-tier]');
-    Array.prototype.forEach.call(panels, function (panel) {
-      var key = panel.getAttribute('data-tier');
-      var t = data.tiers[key];
-      if (!t) return;
-      if (typeof t.price_cents === 'number' && t.price_cents > 0) {
-        Array.prototype.forEach.call(panel.querySelectorAll('.price'), function (p) {
-          p.textContent = dollars(t.price_cents);
-        });
-      }
-      var f = panel.querySelector('.founding');
-      if (f && t.founding_price === false) f.style.display = 'none';
-      panel.classList.toggle('full', data[key] === 'closed');
+    // Each tier's table header carries data-tier: mark it FULL when closed.
+    var heads = document.querySelectorAll('[data-tier]');
+    Array.prototype.forEach.call(heads, function (h) {
+      var key = h.getAttribute('data-tier');
+      if (!data.tiers[key]) return;
+      h.classList.toggle('full', data[key] === 'closed');
+    });
+    // Prices, wherever they appear (the table and the value line).
+    Object.keys(data.tiers).forEach(function (key) {
+      var c = data.tiers[key] && data.tiers[key].price_cents;
+      if (!(typeof c === 'number' && c > 0)) return;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-price-tier="' + key + '"]'), function (p) {
+        p.textContent = dollars(c);
+      });
     });
   }
 

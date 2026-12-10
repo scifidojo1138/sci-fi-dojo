@@ -463,6 +463,18 @@ select option{background:var(--panel2);color:var(--text);}
 .mgmt-change{background:var(--panel2);border:1px solid var(--accent);color:var(--accent);}
 .mgmt-cancel{background:var(--panel2);border:1px solid var(--border2);color:var(--text-dim);}
 .mgmt-note{text-align:center;font-size:12px;color:var(--text-dim);margin:0 16px 14px;line-height:1.6;}
+/* Membership strip (2026-12-10): one thin orange-outlined row under the
+   four tiles, deliberately not a fifth tile. Non-members only. */
+.member-strip{display:flex;align-items:center;gap:12px;margin:2px 16px 16px;padding:12px 14px;
+  border:1px solid var(--accent2);border-radius:var(--r-sm);background:rgba(255,107,53,.06);
+  color:var(--text);text-decoration:none;cursor:pointer;}
+.member-strip-txt{flex:1;min-width:0;font-size:14px;line-height:1.4;}
+.member-strip-txt b{display:block;font-family:'Orbitron',monospace;font-size:11px;letter-spacing:2px;color:var(--accent2);margin-bottom:2px;}
+.member-strip-go{font-family:'Orbitron',monospace;font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--accent2);white-space:nowrap;}
+.suc-alt-note{font-size:14px;line-height:1.5;color:var(--text-mid);text-align:center;margin:16px 0 10px;}
+.suc-alt-btn{display:block;width:100%;padding:14px;border-radius:var(--r);background:transparent;
+  border:1px solid var(--accent2);color:var(--accent2);font-family:'Orbitron',monospace;font-size:11px;
+  font-weight:700;letter-spacing:2px;text-align:center;text-decoration:none;cursor:pointer;}
 
 /* BROWSE FILTER */
 .browse-filters{display:flex;gap:8px;margin:0 16px 14px;}
@@ -711,6 +723,11 @@ select option{background:var(--panel2);color:var(--text);}
       <div class="section-title">Welcome to Sci-Fi Dojo</div>
       <div class="section-sub">Your account is free. No deposit, no monthly fee. Pay only when you rent, starting at $3 for 7 days.</div>
     </div>
+    <!-- Shown when arriving from /members (?join=1); see init. -->
+    <div id="signupJoinNote" style="display:none;margin:0 16px 14px;padding:12px 14px;border:1px solid var(--accent2);border-radius:var(--r-sm);font-size:14px;line-height:1.5;color:var(--text);">
+      <b style="display:block;font-family:'Orbitron',monospace;font-size:11px;letter-spacing:2px;color:var(--accent2);margin-bottom:2px;">JOINING A MEMBERSHIP?</b>
+      Create your free account first. Right after, you can pick Matinee, Double Feature or Admit One.
+    </div>
     <div class="card d2">
       <div class="card-hdr">Your Info<div class="card-hdr-line"></div></div>
       <div class="card-body">
@@ -777,12 +794,13 @@ select option{background:var(--panel2);color:var(--text);}
     <div id="statusHints"></div>
     <div id="sectionHdrActions" class="section-hdr" style="display:none;">RENTAL ACTIONS<div class="section-hdr-line"></div></div>
     <div class="action-grid" id="actionGrid"></div>
+    <div id="memberStrip"></div>
     <!-- Weekly Rewind: newest post always visible, older active posts
          expand on tap -- Events/Perks feeds are retired, folded into
          Rewind posts going forward. -->
     <div id="rewindSection"></div>
     <!-- Version: update to the current date whenever this file is edited -->
-    <div style="text-align:center;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);opacity:.4;padding-bottom:8px;letter-spacing:.1em;">v2026.12.03</div>
+    <div style="text-align:center;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);opacity:.4;padding-bottom:8px;letter-spacing:.1em;">v2026.12.10</div>
     <div class="spacer"></div>
   </div>
 
@@ -975,7 +993,7 @@ select option{background:var(--panel2);color:var(--text);}
       <div class="section-sub">Your Sci-Fi Dojo account.</div>
     </div>
     <button class="btn-primary" style="width:calc(100% - 32px);margin:0 16px 14px;display:block;" onclick="goRentals()">MY RENTALS</button>
-    <div class="card d2">
+    <div class="card d2" id="accountInfoCard">
       <div class="card-hdr">Account Info<div class="card-hdr-line"></div></div>
       <div class="card-body" id="accountInfoBody"></div>
     </div>
@@ -1005,6 +1023,8 @@ select option{background:var(--panel2);color:var(--text);}
       <div id="sucReviewCard" style="display:none;margin-bottom:14px;"></div>
       <div id="sucJoinPrompt"></div>
       <button class="btn-primary" id="sucBtn" style="display:block;width:100%;margin:0;" onclick="goStatus()">BACK TO MY ACCOUNT</button>
+      <!-- A second, outlined choice (only the signup welcome uses it). -->
+      <div id="sucAltAction"></div>
     </div>
   </div>
 
@@ -11364,6 +11384,46 @@ function isMember_() {
   var m = membership_();
   return !!member && !member.comp && !!TIER_NAMES[m.tier] && m.benefits === true;
 }
+// Has a membership that has not ended (active, past_due or paused):
+// such an account manages it rather than being offered one.
+function hasMembership_() {
+  var m = membership_();
+  return !!member && !member.comp && !!TIER_NAMES[m.tier] && m.tier_status !== 'ended';
+}
+// Offer membership to this account? Sign-ups open, an active non-member,
+// not staff. Drives the dashboard strip and the Account tile's text.
+function offerMembership_() {
+  return MEMBERSHIPS_OPEN && !!member && !member.comp && member.active !== false && !hasMembership_();
+}
+function accountTileSub_() {
+  if (member && !member.comp && hasMembership_()) return esc(tierName_(membership_().tier)) + ' membership &amp; rentals';
+  if (offerMembership_()) return 'Memberships, rentals &amp; card';
+  return 'Rentals, card &amp; contact info';
+}
+function memberStripHtml_() {
+  if (!offerMembership_()) return '';
+  return '<a class="member-strip" href="javascript:void(0)" role="button" onclick="goMemberships()">' +
+    '<span class="member-strip-txt"><b>MEMBERSHIPS</b>Free rentals, the Vault and member-only events</span>' +
+    '<span class="member-strip-go">SEE &rsaquo;</span></a>';
+}
+// Every "see memberships" link lands here: Account, opened on the Join
+// options. After signup the account may still be loading, so wait for it
+// the same way goFirstRental does.
+async function goMemberships() {
+  if (!member && typeof signupWarm !== 'undefined' && signupWarm) { try { await signupWarm; } catch (e) {} }
+  if (!member) { goFirstRental(); return; }
+  goAccount();
+  var card = document.getElementById('membershipCard');
+  setTimeout(function() {
+    // Offset for the fixed header, so the card's own heading stays visible.
+    try {
+      if (card && card.getBoundingClientRect) {
+        window.scrollTo({ top: Math.max(0, card.getBoundingClientRect().top + window.scrollY - 76), behavior: 'smooth' });
+      }
+    } catch (e) {}
+  }, 60);
+}
+
 function freeSlotsUsed_() {
   return ((member && member.rentals) || []).filter(function(r) { return r.slot_type === 'free'; }).length;
 }
@@ -11683,7 +11743,7 @@ function renderMembershipCard() {
     if (!info) return;
     var open = a[t] === 'open';
     if (t === 'supporting_cast') {
-      html2 += '<div class="join-apart">Not much of a renter? Stay part of the shop with Admit One.</div>';
+      html2 += '<div class="join-apart">Here for the events? Help keep physical media alive in Belmar with Admit One.</div>';
     }
     // The same perk text as the member's Includes line, split into a list.
     var perks = tierPerksText_(info, t).split(' &middot; ');
@@ -11695,14 +11755,15 @@ function renderMembershipCard() {
       '<div class="join-head"><span class="join-name">' + esc(tierName_(t)) + '</span>' +
       '<span class="join-price"><b>' + money(info.price_cents) + '</b><span>/month plus tax</span></span></div>' +
       (founding ? '<div class="join-badge">founding member price, locked in for your first year</div>' : '') +
-      (t === 'supporting_cast' ? '<div class="join-tag">Back the shop. Your seat at every movie night.</div>' : '') +
+      (t === 'supporting_cast' ? '<div class="join-tag">Member-only event access, and your support keeps physical media alive in Belmar.</div>' : '') +
       '<ul class="join-perks">' + perks.map(function(p) { return '<li>' + p + '</li>'; }).join('') + '</ul>' +
       (open
         ? '<button class="join-btn" data-tier="' + t + '" onclick="goJoinMembership(this)">JOIN ' + esc(tierName_(t).toUpperCase()) + '</button>'
         : '<div class="join-full">Full right now.</div>') +
       '</div>';
   });
-  html2 += '<div class="join-foot">Billed monthly to your card through Stripe. Cancel any time in Manage Membership.</div>' +
+  html2 += '<div class="join-foot">Billed monthly to your card through Stripe. Cancel any time in Manage Membership. ' +
+    '<a href="/members" target="_blank" rel="noopener" style="color:inherit;">Full details</a></div>' +
     '<div id="membershipAlert"></div>';
   body.innerHTML = html2;
 }
@@ -11978,6 +12039,7 @@ var acctGrantTimer = null;
 var rentedReturn = false;      // true when arriving back from Stripe Checkout (payment)
 var cardUpdatedReturn = false; // true when arriving back from Stripe Checkout (card update)
 var joinedReturn = false;      // true when arriving back from a membership Checkout (?joined=1)
+var joinIntent = false;        // arrived from /members (?join=1): membership leads after signup
 
 (function init() {
   var p = new URLSearchParams(window.location.search);
@@ -11985,6 +12047,7 @@ var joinedReturn = false;      // true when arriving back from a membership Chec
   rentedReturn = p.get('rented') === '1';
   cardUpdatedReturn = p.get('card_updated') === '1';
   joinedReturn = p.get('joined') === '1';
+  joinIntent = p.get('join') === '1';
 
   if (!token) {
     // New customer: the signup screen IS the front door. No account
@@ -11993,6 +12056,10 @@ var joinedReturn = false;      // true when arriving back from a membership Chec
     // and the signup form -- if the line below ever throws again, they
     // still get the screen.
     showScreen('screen-signup');
+    if (joinIntent && MEMBERSHIPS_OPEN) {
+      var jn = document.getElementById('signupJoinNote');
+      if (jn) jn.style.display = '';
+    }
     setAccountStatus('idle');
     return;
   }
@@ -12040,7 +12107,7 @@ async function submitSignup() {
 
     // Warm everything in the background WITHOUT navigating away, so the
     // bookmark message stays on screen until the customer taps through.
-    // The catalog load matters: the CHECK OUT A RENTAL button goes straight
+    // The catalog load matters: the RENT YOUR FIRST DISC button goes straight
     // to the rent screen, and item lookups validate against the catalog.
     signupWarm = refreshAfterRent();
     loadCatalog(token);
@@ -12063,11 +12130,25 @@ async function submitSignup() {
         { k: 'ACCOUNT ID', v: data.customer_id },
       ];
       if (SHOW_CABINET_CODES) welcomeRows.push({ k: 'CABINET CODE', v: data.cabinet_code || 'See the Rent screen' });
-      welcomeRows.push({ k: 'NEXT', v: 'Tap below to rent your first disc' });
+      // Two paths from minute one (2026-12-10): renting is the main
+      // button and membership the outlined second choice, swapped for
+      // someone who came from /members to join (?join=1).
+      var joinFirst = joinIntent && MEMBERSHIPS_OPEN;
+      welcomeRows.push({ k: 'NEXT', v: joinFirst ? 'Pick your membership, or rent your first disc'
+        : MEMBERSHIPS_OPEN ? 'Rent your first disc, or become a member' : 'Tap below to rent your first disc' });
       showSuccess('co', 'Welcome to the Dojo!',
         'Bookmark this page or add it to your home screen. It is your personal account link for every visit.' + linkNote,
         welcomeRows,
-        'CHECK OUT A RENTAL', goFirstRental);
+        joinFirst ? 'SEE MEMBERSHIPS' : 'RENT YOUR FIRST DISC', joinFirst ? goMemberships : goFirstRental);
+      if (joinFirst) {
+        document.getElementById('sucAltAction').innerHTML =
+          '<div class="suc-alt-note">Or start with a rental today.</div>' +
+          '<a class="suc-alt-btn" href="javascript:void(0)" role="button" onclick="goFirstRental()">RENT YOUR FIRST DISC</a>';
+      } else if (MEMBERSHIPS_OPEN) {
+        document.getElementById('sucAltAction').innerHTML =
+          '<div class="suc-alt-note">Rent often? Memberships come with free rentals, the Vault and member-only events.</div>' +
+          '<a class="suc-alt-btn" href="javascript:void(0)" role="button" onclick="goMemberships()">SEE MEMBERSHIPS</a>';
+      }
     }
   } catch(e) {
     reportClientError('submitSignup', e, '');
@@ -12763,9 +12844,11 @@ function renderStatus() {
     actionBtn('ab-checkout', '&#128192;', 'RENT', rentSub, rentEnabled, 'goRentFlow()') +
     actionBtn('ab-return',   '&#8629;', 'RETURN',  canReturn ? 'Stop the daily charge' : 'Nothing out right now.', returnEnabled, 'goReturn()') +
     actionBtn('ab-browse',  '&#128269;', 'BROWSE',      browseSub, catalogReady, 'goBrowse()') +
-    actionBtn('ab-account', '&#9881;',   'ACCOUNT',  'Rentals, card &amp; contact info', accountEnabled, 'goAccount()') +
+    actionBtn('ab-account', '&#9881;',   'ACCOUNT',  accountTileSub_(), accountEnabled, 'goAccount()') +
     catalogGridOverlayHtml(coldLoading);
   document.getElementById('sectionHdrActions').style.display = '';
+  var strip = document.getElementById('memberStrip');
+  if (strip) strip.innerHTML = memberStripHtml_();
 
   // Events / perks feeds (paint from cache if already loaded)
   renderFeeds();
@@ -13470,7 +13553,7 @@ async function maybeShowJoinPrompt_(rentalId) {
     try { sessionStorage.setItem(flag, '1'); } catch (e) {}
     el.innerHTML = '<div class="acct-row-sub" style="margin:0 0 12px;text-align:center;">Sci-Fi Dojo memberships are open: ' +
       esc(joinListText_(open.map(tierName_))) + '. See Account to join.</div>' +
-      '<a class="mgmt-btn mgmt-change" style="width:100%;margin:0 0 14px;" href="javascript:void(0)" role="button" onclick="goAccount()">SEE MEMBERSHIPS</a>';
+      '<a class="mgmt-btn mgmt-change" style="width:100%;margin:0 0 14px;" href="javascript:void(0)" role="button" onclick="goMemberships()">SEE MEMBERSHIPS</a>';
   } catch (e) { /* a prompt must never get in the way of the rental */ }
 }
 
@@ -14047,6 +14130,7 @@ function showSuccess(type, title, sub, rows, btnLabel, btnAction) {
   document.getElementById('sucReviewCard').innerHTML = '';
   document.getElementById('sucTicket').innerHTML = '';
   document.getElementById('sucJoinPrompt').innerHTML = '';
+  document.getElementById('sucAltAction').innerHTML = '';
   var btn = document.getElementById('sucBtn');
   btn.textContent = btnLabel || 'BACK TO MY ACCOUNT';
   btn.onclick = btnAction || goStatus;
@@ -14638,6 +14722,14 @@ function goAccount() {
       '/day extended rental fee is billed to your saved card until the disc is returned or the maximum total charge (base price included) is reached. NJ sales tax is added to every charge.';
 
   renderMembershipCard();
+  // A non-member sees the Join options first; a member keeps Account
+  // Info on top with the membership below it.
+  var infoCard = document.getElementById('accountInfoCard');
+  var memCard  = document.getElementById('membershipCard');
+  if (infoCard && memCard && infoCard.parentNode && infoCard.parentNode.insertBefore) {
+    if (hasMembership_()) infoCard.parentNode.insertBefore(infoCard, memCard);
+    else infoCard.parentNode.insertBefore(memCard, infoCard);
+  }
   showScreen('screen-account');
 }
 
