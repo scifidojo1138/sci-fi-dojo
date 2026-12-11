@@ -752,6 +752,9 @@ select option{background:var(--panel2);color:var(--text);}
     <div id="signupAlert"></div>
     <button class="btn-primary d3" id="signupSubmitBtn" onclick="submitSignup()">CREATE ACCOUNT</button>
     <p class="terms-line">Free account. No deposit, no subscription. Your card is only charged when you rent.</p>
+    <!-- Memberships, quietly (2026-12-11): shown by init while sign-ups are
+         open, except to someone from /members, who has the orange note. -->
+    <p class="terms-line" id="signupMemberLine" style="display:none;">Want free rentals and the Vault? Memberships are available once your account is set up. <a href="/members">See memberships</a></p>
 
     <div class="section-heading" style="padding-top:28px;">
       <div class="section-title">Already Have an Account?</div>
@@ -800,7 +803,7 @@ select option{background:var(--panel2);color:var(--text);}
          Rewind posts going forward. -->
     <div id="rewindSection"></div>
     <!-- Version: update to the current date whenever this file is edited -->
-    <div style="text-align:center;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);opacity:.4;padding-bottom:8px;letter-spacing:.1em;">v2026.12.10</div>
+    <div style="text-align:center;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);opacity:.4;padding-bottom:8px;letter-spacing:.1em;">v2026.12.11</div>
     <div class="spacer"></div>
   </div>
 
@@ -12059,6 +12062,9 @@ var joinIntent = false;        // arrived from /members (?join=1): membership le
     if (joinIntent && MEMBERSHIPS_OPEN) {
       var jn = document.getElementById('signupJoinNote');
       if (jn) jn.style.display = '';
+    } else if (MEMBERSHIPS_OPEN) {
+      var ml = document.getElementById('signupMemberLine');
+      if (ml) ml.style.display = '';
     }
     setAccountStatus('idle');
     return;
