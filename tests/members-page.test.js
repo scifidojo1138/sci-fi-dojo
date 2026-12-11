@@ -136,6 +136,11 @@ module.exports = async () => {
       t.ok('the landing page links to /members', /href="\/members"/.test(idx));
       t.ok('  ...leading with Matinee', /<strong>Matinee, <span id="matineePrice">\$8<\/span> a month\.<\/strong> A free rental out at a time, the members-only Vault, and member-only screenings and meetups\./.test(idx));
       t.ok('  ...not with Admit One\'s price', !/From \$4/.test(idx));
+      const desc = 'Video rental in Belmar, NJ. Free account, rentals from $3 plus tax for a full week, and memberships with free rentals and the members-only Vault.';
+      t.eq('the search and preview description names memberships, in all four places', idx.split(desc).length - 1, 4);
+      const terms = fs.readFileSync(path.join(__dirname, '..', 'terms.html'), 'utf8');
+      t.eq('terms.html describes Admit One the same way, in both places',
+        (terms.match(/Admit One is member-only event access that helps keep physical media alive in Belmar/g) || []).length, 2);
       t.ok('  ...Admit One as a quiet note under the button, physical media and member-only events',
         idx.indexOf('class="admit-note"') > idx.indexOf('class="btn btn-members"') &&
         /<strong>Admit One<\/strong> is member-only event access that helps keep physical media alive in Belmar\./.test(idx));

@@ -98,6 +98,9 @@ module.exports = async () => suite('rent.html: ways into membership', async (t) 
     t.eq('the signup screen shows the joining note', j.els.signupJoinNote && j.els.signupJoinNote.style.display, '');
     const plain = loadPage(RENT, '');
     t.ok('  ...but not on a plain visit', !plain.els.signupJoinNote || plain.els.signupJoinNote.style.display !== '');
+    t.eq('a plain visit gets the quiet memberships line instead', plain.els.signupMemberLine && plain.els.signupMemberLine.style.display, '');
+    t.ok('  ...but someone from /members does not get both', !j.els.signupMemberLine || j.els.signupMemberLine.style.display !== '');
+    t.ok('  ...and it links to /members', /id="signupMemberLine"[^>]*>Want free rentals and the Vault\? Memberships are available once your account is set up\. <a href="\/members">See memberships<\/a>/.test(require('fs').readFileSync(RENT, 'utf8')));
     const ctx = j.ctx;
     ctx.member = null; ctx.reportClientError = () => {}; ctx.appBusy = () => {};
     const el = (id) => ctx.document.getElementById(id);
