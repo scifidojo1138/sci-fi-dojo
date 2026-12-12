@@ -123,6 +123,21 @@ module.exports = async () => suite('rent.html: ways into membership', async (t) 
     t.eq('sign-ups closed: renting leads even from /members', ce('sucBtn').textContent, 'RENT YOUR FIRST DISC');
   });
 
+  await block('member line on the item-confirm card', () => {
+    const h = rig().ctx.memberNudgeHtml_();
+    t.ok('a free-account renter is told the rental is free with a membership',
+      /This rental is free with a Matinee or Double Feature membership\./.test(text(h)) && /onclick="goMemberships\(\)">See memberships/.test(h));
+    t.ok('  ...and never shown a discount amount', !/\$|cents|off/i.test(text(h)));
+    t.eq('a member: no line', rig({ over: MEMBER('matinee', 'active') }).ctx.memberNudgeHtml_(), '');
+    t.eq('a paused member: no line', rig({ over: MEMBER('matinee', 'paused') }).ctx.memberNudgeHtml_(), '');
+    t.eq('a staff account: no line', rig({ over: { comp: true } }).ctx.memberNudgeHtml_(), '');
+    t.eq('sign-ups closed: no line', rig({ closed: true }).ctx.memberNudgeHtml_(), '');
+    const src = require('fs').readFileSync(RENT, 'utf8');
+    t.eq('it rides only the full-price branch of the card (not a promo credit or a free member slot)',
+      (src.match(/memberNudgeHtml_\(\);/g) || []).length, 1);
+    t.ok('  ...right after the saved-card note', /' You will enter your card on the next screen\.'\) \+\s*memberNudgeHtml_\(\);/.test(src));
+  });
+
   await block('goMemberships', async () => {
     const x = rig();
     let went = 0; x.ctx.goAccount = () => { went++; };

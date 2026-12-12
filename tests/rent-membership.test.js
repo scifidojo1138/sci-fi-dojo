@@ -129,7 +129,9 @@ module.exports = () => suite('rent.html: memberships', (t) => {
     const c = confirm(r);
     t.eq('a free account is priced exactly as before', [r.ctx.rentSelection.base_cents, r.ctx.rentSelection.slot], [300, 'none']);
     t.ok('  ...with the usual pitch', /Keep it longer for just \$1\/day/.test(c));
-    t.ok('  ...and no member wording', !/member|Matinee/i.test(c));
+    const nudge = 'This rental is free with a Matinee or Double Feature membership. See memberships';
+    t.ok('  ...with the one membership line (2026-12-11)', c.indexOf(nudge) !== -1);
+    t.ok('  ...and no other member wording', !/member|Matinee/i.test(c.replace(nudge, '')));
   });
 
   // --- after renting ---------------------------------------------------------

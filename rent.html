@@ -278,6 +278,11 @@ select option{background:var(--panel2);color:var(--text);}
    print, framed as a feature ("keep it longer") rather than a fee
    warning -- see the 2026-08-07 copy pass. */
 .ic-feature{font-size:14px;font-weight:600;color:var(--accent);margin-top:10px;line-height:1.5;}
+/* Membership nudge on the item-confirm card (2026-12-11): free-account
+   renters only, one quiet orange line. Says "free", never the member
+   discount amount (owner decision). */
+.ic-member{font-size:13px;color:var(--accent2);margin-top:10px;line-height:1.5;}
+.ic-member a{color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
 
 /* RENTAL LIST */
 .rental-item{display:flex;align-items:flex-start;gap:12px;padding:14px 0;border-bottom:1px solid var(--border);}
@@ -11389,6 +11394,14 @@ function isMember_() {
 }
 // Has a membership that has not ended (active, past_due or paused):
 // such an account manages it rather than being offered one.
+// The item-confirm card's membership line for a free-account renter
+// paying full price (2026-12-11). Names the free rental only, never the
+// member discount (owner decision), and only while sign-ups are open.
+function memberNudgeHtml_() {
+  if (!offerMembership_()) return '';
+  return '<div class="ic-member">This rental is free with a Matinee or Double Feature membership. ' +
+    '<a href="javascript:void(0)" role="button" onclick="goMemberships()">See memberships</a></div>';
+}
 function hasMembership_() {
   var m = membership_();
   return !!member && !member.comp && !!TIER_NAMES[m.tier] && m.tier_status !== 'ended';
@@ -13183,7 +13196,8 @@ function lookupItem(code) {
       '<div class="ic-feature">Keep it longer for just ' + dayRateHtml + '/day plus tax &mdash; up to ' +
       money(item.cap_cents || 1000) + ' plus tax, max total.</div>' +
       'We will email you a reminder before it is due.' +
-      (member.has_card ? ' Charged to your saved card.' : ' You will enter your card on the next screen.');
+      (member.has_card ? ' Charged to your saved card.' : ' You will enter your card on the next screen.') +
+      memberNudgeHtml_();
   }
 
   area.innerHTML = itemConfirmCard('ok', fineMsg, item, headline);
@@ -13546,7 +13560,7 @@ async function maybeShowJoinPrompt_(rentalId) {
     if (!MEMBERSHIPS_OPEN || !member || member.comp) return;
     var m = membership_();
     if (TIER_NAMES[m.tier] && m.tier_status !== 'ended') return;
-    if (rentalsThisMonth_(rentalId) < 3) return;
+    if (rentalsThisMonth_(rentalId) < 2) return;   // 2nd rental this month (was 3rd until 2026-12-11)
     var flag = 'sfd_join_prompt_' + token;
     try { if (sessionStorage.getItem(flag)) return; } catch (e) {}
     if (!membershipAvail) await loadMembershipAvailability();

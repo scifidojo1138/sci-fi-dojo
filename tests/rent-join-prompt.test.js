@@ -1,4 +1,4 @@
-// The join prompt (added 2026-12-02): after a non-member's third rental
+// The join prompt (added 2026-12-02; from the 2nd rental since 2026-12-11): after a non-member's second rental
 // in a calendar month, once per session, while at least one tier is open,
 // the rental success screen names the open tiers and points to Account.
 // Drives the real page functions through the browser stub.
@@ -44,11 +44,14 @@ module.exports = async () => suite('rent.html: join prompt for non-members', asy
 
     const two = rig({ open: [r('2', nowIso())], history: [r('1', nowIso())] });
     await two.ctx.maybeShowJoinPrompt_('2');
-    t.eq('second rental: nothing yet', two.el().innerHTML, '');
+    t.ok('second rental this month: the prompt shows', /memberships are open/.test(text(two.el().innerHTML)));
+    const one = rig({ open: [r('1', nowIso())], history: [] });
+    await one.ctx.maybeShowJoinPrompt_('1');
+    t.eq('first rental: nothing yet', one.el().innerHTML, '');
     const old = rig({ open: [r('3', nowIso())], history: [r('1', lastMonth()), r('2', lastMonth())] });
     await old.ctx.maybeShowJoinPrompt_('3');
     t.eq('rentals from last month do not count', old.el().innerHTML, '');
-    const raced = rig({ open: [], history: three() });
+    const raced = rig({ open: [], history: [r('1', nowIso())] });
     await raced.ctx.maybeShowJoinPrompt_('RNT-NEW');
     t.ok('the rental just made counts even if the refresh missed it', /memberships are open/.test(text(raced.el().innerHTML)));
 
