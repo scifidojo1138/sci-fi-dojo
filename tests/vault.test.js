@@ -57,7 +57,7 @@ module.exports = () => suite('memberships: the Vault', (t) => {
       ['a paused member', { tier_status: 'paused' }],
       ['an ended member', { tier_status: 'ended' }],
       ['past_due past the grace', { tier_status: 'past_due', past_due_since: new Date(Date.now() - 5 * 86400000).toISOString() }],
-      ['a comp account', { comp: 'TRUE' }],
+      ['a paused comp account', { comp: 'TRUE', status: 'paused' }],
       ['an inactive account', { status: 'paused' }],
     ]) {
       const ctx = ctxWith(over);
@@ -65,6 +65,17 @@ module.exports = () => suite('memberships: the Vault', (t) => {
       t.eq(label + ': no Vault, no code', [c.vault_access, c.vault_code], [false, null]);
       t.ok('  ...and no Vault titles in the catalog', ids(ctx.getCatalog('cus_tok')).indexOf('SFD-0900') === -1 &&
         ids(ctx.getCatalog('cus_tok')).indexOf('SFD-0100') !== -1);
+    }
+    // Staff (comp) accounts get the Vault so they can explain it (2026-12-14),
+    // with or without a tier written on the row.
+    for (const [label, over] of [['a comp account', { comp: 'TRUE', tier: '', tier_status: '' }],
+      ['a comp account with a tier on it', { comp: 'TRUE' }]]) {
+      const ctx = ctxWith(over);
+      const c = ctx.getCustomer('cus_tok').customer;
+      t.eq(label + ': has the Vault and its code', [c.vault_access, c.vault_code], [true, '7734']);
+      t.ok('  ...and sees Vault titles in the catalog', ids(ctx.getCatalog('cus_tok')).indexOf('SFD-0900') !== -1);
+      const r = tryIt(() => ctx.doRentStart({ token: 'cus_tok', item_id: 'SFD-0900' }));
+      t.ok('  ...and can rent one', r.err === '' && !!(r.res && r.res.rental_id));
     }
     const blankCode = ctxWith({}, { current_vault_code: '' }).getCustomer('cus_tok').customer;
     t.eq('no code set in Settings: access but a null code (the app shows nothing)', [blankCode.vault_access, blankCode.vault_code], [true, null]);
